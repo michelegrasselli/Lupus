@@ -209,20 +209,25 @@ public static class StatoGiocatoreFactory
             : new List<string>();
 
         // Il Copione sa sempre di chi ha copiato il ruolo. Il copiato scopre
-        // il doppione solo dalla notte successiva: durante il primo giorno la
-        // copia resta segreta, poi i due si svegliano insieme.
+        // il doppione solo quando i due si svegliano insieme: durante il primo
+        // giorno la copia resta segreta. Se il ruolo copiato non ha un potere
+        // notturno non c'è nessuna veglia condivisa, quindi il copiato non
+        // deve saperlo mai, nemmeno alla fine.
+        var ruoloHaPotere = Ruoli.Info(giocatore.Ruolo).AzioneNotturna;
+
         var copiaDa = avviata && giocatore.CopiaDaId is { } copiatoId
             ? p.NomeDi(copiatoId)
             : null;
         if (copiaDa == "?") copiaDa = null;
 
-        var copiatoDaNomi = avviata
+        var copiatoDaNomi = avviata && ruoloHaPotere
             ? giocatore.CopieSubite
-                // Il copiato scopre il doppione solo dalla notte successiva,
-                // quando si svegliano insieme: se nel frattempo il Copione è
-                // morto non c'è nessuna veglia condivisa da annunciare (e il
-                // suo ruolo resterebbe nascosto come quello degli altri morti).
-                .Where(c => finale || (p.Turno > c.Turno && p.Giocatore(c.CopioneId)?.Vivo == true))
+                // Dalla notte successiva, quando si svegliano insieme. Se nel
+                // frattempo il Copione (o il copiato) è morto non c'è nessuna
+                // veglia da annunciare: il ruolo dei morti resta nascosto.
+                .Where(c => finale || (p.Turno > c.Turno
+                                       && giocatore.Vivo
+                                       && p.Giocatore(c.CopioneId)?.Vivo == true))
                 .Select(c => p.NomeDi(c.CopioneId))
                 .Where(n => n != "?")
                 .Distinct()

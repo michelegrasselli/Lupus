@@ -207,6 +207,10 @@ vedono lo stesso responso, e così via). Se il Copione muore prima di quella not
 copiato non riceve nessun annuncio. Anche i **due Imputati** usano insieme l'unione dei
 poteri copiati quella notte.
 
+Se il ruolo copiato **non ha un potere notturno** (Contadino e simili) non c'è nessuna
+veglia condivisa: il Copione sa di essere un doppione, ma il copiato non lo scopre mai,
+nemmeno alla fine della partita. Il suo ruolo resta privato come prima della copia.
+
 ### Giocatori AI
 
 Un posto AI è affidato al server: agisce, conferma i risultati e vota al rogo come un

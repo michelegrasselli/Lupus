@@ -167,8 +167,9 @@ else
                             else
                             {
                                 <p>
-                                    Hai copiato il suo ruolo: da ora avete lo stesso ruolo, ma stanotte
-                                    nessuno dei due ha un potere da usare.
+                                    Hai copiato il suo ruolo: da ora avete lo stesso ruolo. Non ha
+                                    poteri notturni, quindi non vi sveglierete insieme e lui non
+                                    saprà mai di essere stato copiato.
                                 </p>
                             }
                         </div>
@@ -178,20 +179,10 @@ else
                     {
                         <div class="pack-box copy-box">
                             <strong>🎭 Il tuo ruolo ha un doppione</strong>
-                            @if (stato.RuoloAgisceDiNotte)
-                            {
-                                <p>
-                                    @string.Join(", ", stato.CopiatoDaNomi) ha copiato il tuo ruolo:
-                                    stanotte vi svegliate insieme e scegliete insieme il bersaglio.
-                                </p>
-                            }
-                            else
-                            {
-                                <p>
-                                    @string.Join(", ", stato.CopiatoDaNomi) ha copiato il tuo ruolo:
-                                    da ora avete lo stesso ruolo, anche se stanotte non c'è nulla da fare.
-                                </p>
-                            }
+                            <p>
+                                @string.Join(", ", stato.CopiatoDaNomi) ha copiato il tuo ruolo:
+                                stanotte vi svegliate insieme e scegliete insieme il bersaglio.
+                            </p>
                         </div>
                     }
                 </section>

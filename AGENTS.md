@@ -240,9 +240,12 @@ rivelerebbe il branco meglio di una confessione.
   privato (o finale).
 - `AzioneGiocatore.Risultato` è popolato solo per i passi autorizzati al giocatore.
 - `EventiAlba` esclude gli eventi con `Riservato = true`.
-- `StatoGiocatore.CopiaDaNome` è visibile solo al Copione stesso (lo sa subito);
-  `CopiatoDaNomi` è visibile solo al copiato e solo da `Turno > CopiaTurno`
-  (cioè dalla notte in cui i due si svegliano insieme), oppure alla fine.
+- `StatoGiocatore.CopiaDaNome` è visibile solo al Copione stesso (lo sa subito).
+  `CopiatoDaNomi` è visibile solo al copiato, solo se il suo ruolo ha un potere notturno
+  (`Ruoli.Info(Ruolo).AzioneNotturna`), e solo da `Turno > CopiaTurno` (cioè dalla notte
+  in cui i due si svegliano insieme), oppure alla fine. Se il ruolo copiato è passivo non
+  c'è nessuna veglia condivisa: il copiato non lo scopre **mai**, nemmeno a partita finita.
+  L'annuncio richiede inoltre che copiato e Copione siano vivi (o che la partita sia finita).
   I doppioni non compaiono mai in `GiocatorePubblico`: sono informazioni private.
 - Il **risultato di un passo non deve rivelare ciò che il potere non dice**: la Puttana
   (e l'Imputato con potere copiato) sa con chi ha passato la notte, **non** se era un Lupo
@@ -350,7 +353,7 @@ Le regole sono state portate dalla console, correggendo i bug evidenti. Le modif
 4. **Kamikaze**: se il branco lo attacca, il Kamikaze sopravvive e muore il capobranco. Se è protetto dal Guardiano, la protezione ha la precedenza e non esplode.
 5. **Baby Lupo**: se attaccato dal branco non muore, si trasforma in Lupo all'alba (`RuoloIniziale` conservato, `Trasformato = true`).
 6. **Diavolo**: se sbranato sopravvive con `DiavoloSbranato = true`. Se viene anche votato nello stesso turno, vince da solo. Il flag viene azzerato solo dopo il rogo, non all'inizio del giorno.
-7. **Copione / Copione 2**: copiano il ruolo di un giocatore e la trasformazione avviene all'alba. Il Copione diventa un **doppione** del copiato: lo sa subito (`CopiaDaId`/`CopiaTurno`) e nella sua vista vede sempre "Doppione di X", come i lupi con il branco. Il copiato non lo scopre il primo giorno: dalla notte successiva (`Turno > CopiaTurno`) vede chi ha copiato il suo ruolo, perché i due si svegliano insieme e agiscono con un solo passo condiviso. Possono puntarsi a vicenda: se il bersaglio è ancora un Copione non copiano nulla e restano Copioni, potendo riprovare la notte successiva. La copia si risolve sui ruoli di inizio alba, così l'ordine dei passi non cambia l'esito.
+7. **Copione / Copione 2**: copiano il ruolo di un giocatore e la trasformazione avviene all'alba. Il Copione diventa un **doppione** del copiato: lo sa subito (`CopiaDaId`/`CopiaTurno`) e nella sua vista vede sempre "Doppione di X", come i lupi con il branco. Il copiato non lo scopre il primo giorno: dalla notte successiva (`Turno > CopiaTurno`) vede chi ha copiato il suo ruolo, perché i due si svegliano insieme e agiscono con un solo passo condiviso. Se però il ruolo copiato **non ha un potere notturno** (Contadino e simili) non c'è nessuna veglia condivisa e il copiato non lo scopre mai, nemmeno alla fine: il riquadro del doppione non compare. Possono puntarsi a vicenda: se il bersaglio è ancora un Copione non copiano nulla e restano Copioni, potendo riprovare la notte successiva. La copia si risolve sui ruoli di inizio alba, così l'ordine dei passi non cambia l'esito.
 8. **Gufo**: il suo bersaglio finisce al ballottaggio del giorno successivo. Il ballottaggio avviene tra il giocatore votato e i giocatori segnati dal Gufo, non solo tra i gufati.
 9. **Cacciatore**: dopo aver piazzato una trappola, la notte successiva non può piazzarne un'altra (`TrappolaInCooldown`).
 10. **Sfigato**: appare CATTIVO alle indagini (Veggente/Becchino), ma non è un Lupo e non conta per la vittoria del branco.
@@ -399,7 +402,8 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 - **Lobby**: posti e attesa, senza ruolo.
 - **Ruolo**: carta con icona, fazione, descrizione, capobranco, compagni di branco e, per
   i doppioni, il riquadro **🎭 Doppione di X** (Copione) o **🎭 Il tuo ruolo ha un doppione**
-  (copiato, solo dalla notte successiva alla copia).
+  (copiato, solo dalla notte successiva alla copia e solo se il ruolo ha un potere notturno;
+  per un ruolo passivo il riquadro non compare mai).
 - **Notte**: una card per ogni azione autorizzata, picker senza ruoli, risultato, conferma.
   Se il passo è condiviso con altri attori, la card dice con chi ci si sveglia.
 - **Alba**: eventi pubblici, caduti (ruolo solo se rivelato), gufati.
@@ -579,6 +583,9 @@ Poi nel browser (narratore + almeno due schede giocatore):
   stesso risultato.
 - Doppio Guardiano o doppio Cacciatore: un solo passo condiviso, un solo bersaglio.
 - Due Imputati puntati da ruoli diversi: usano insieme l'unione dei poteri copiati.
+- Copione che copia un ruolo passivo (Contadino): il Copione vede "Doppione di <nome>" con
+  il testo "non vi sveglierete insieme"; il copiato non vede **mai** il riquadro, né alla
+  notte successiva né a partita finita.
 - Pareggio al rogo → secondo voto tra i più votati; se resta il pareggio nessuno va al rogo.
 - "Salta il rogo" dal voto o dal ballottaggio → esecuzione vuota e "Cala la notte".
 - Ballottaggio del Gufo → candidati e rogo.
