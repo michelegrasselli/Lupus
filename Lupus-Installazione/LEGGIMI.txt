@@ -1,0 +1,62 @@
+LUPUS IN TABULA - Installazione su un altro PC
+==============================================
+
+Copia TUTTA questa cartella (Lupus-Installazione) sul PC di destinazione,
+ad esempio con una chiavetta USB. Non serve installare .NET: è già incluso.
+Requisiti: Windows 10/11 a 64 bit e un browser (Edge va benissimo).
+
+
+1) INSTALLARE
+   Doppio clic su "Installa Lupus.bat".
+   - Il gioco viene copiato in %LOCALAPPDATA%\Lupus.
+   - Compaiono i collegamenti "Lupus in Tabula" sul Desktop e nel menu Start.
+   - Alla fine ti chiede se aprire la porta 5092 nel firewall: rispondi S
+     e conferma la richiesta di amministratore di Windows. Serve perché i
+     telefoni collegati alla stessa Wi-Fi possano entrare.
+
+   Per aggiornare a una versione nuova basta rilanciare "Installa Lupus.bat"
+   dalla cartella nuova: sostituisce il programma.
+
+
+2) GIOCARE
+   Doppio clic su "Lupus in Tabula" (Desktop o menu Start).
+   - Si accende il server (una finestra nera ridotta a icona sulla barra).
+     Deve restare aperta per tutta la partita.
+   - Si apre il browser su http://localhost:5092 : è la pagina del narratore.
+   - Crea la stanza: nella lobby trovi il link da dare ai telefoni
+     (http://<IP-di-questo-PC>:5092/entra/<codice>).
+
+   Per spegnere: chiudi la finestra nera, oppure menu Start >
+   "Lupus - Spegni il server". Spegnere il server chiude le stanze aperte.
+
+
+3) SE I TELEFONI NON SI COLLEGANO
+   - Telefoni e PC devono essere sulla STESSA Wi-Fi.
+   - La rete Wi-Fi del PC deve essere "Privata":
+     Impostazioni > Rete e Internet > Wi-Fi > (la tua rete) > Rete privata.
+   - Apri la porta a mano (PowerShell come amministratore):
+       New-NetFirewallRule -DisplayName "Lupus 5092" -Direction Inbound -Protocol TCP -LocalPort 5092 -Action Allow -Profile Private
+   - Con VPN attive o più schede di rete il link in lobby potrebbe usare
+     l'indirizzo sbagliato: guarda l'IP giusto con il comando "ipconfig".
+
+
+4) GIOCARE DA RETI DIVERSE (telefoni in 4G)
+   Serve Cloudflare Tunnel sul PC che fa da server:
+     winget install --id Cloudflare.cloudflared
+   Poi, con Lupus acceso:
+     cloudflared tunnel --url http://localhost:5092
+   Apri dal PC l'indirizzo https://....trycloudflare.com che compare:
+   la lobby mostrerà quel link pubblico da dare ai telefoni.
+   Il link cambia ogni volta che riavvii cloudflared.
+
+
+5) PROVARE SENZA INSTALLARE
+   "Avvia senza installare.bat" accende il gioco direttamente da questa
+   cartella; "Spegni il server.bat" lo spegne.
+
+
+6) DISINSTALLARE
+   Impostazioni > App > App installate > "Lupus in Tabula" > Disinstalla,
+   oppure "Disinstalla Lupus.bat".
+   Le partite non sono salvate sul PC: esportale in JSON dal narratore se
+   vuoi conservarle.

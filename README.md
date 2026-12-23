@@ -133,6 +133,31 @@ Poi avvia:
 > parte sulla porta 5000 e serve CSS/JS vuoti o in errore. Usa `dotnet run` per lo
 > sviluppo oppure `dotnet publish` per l'eseguibile.
 
+### Installazione su un altro PC
+
+La cartella `Lupus-Installazione` contiene tutto ciò che serve per portare il gioco su un
+PC **senza .NET**: il runtime è incluso (publish self-contained `win-x64`, ~106 MB).
+
+```powershell
+# rigenera l'icona, lancia i test del motore e ricrea Lupus-Installazione\app
+powershell -NoProfile -ExecutionPolicy Bypass -File .\crea-pacchetto.ps1
+```
+
+Poi copia l'intera cartella `Lupus-Installazione` sull'altro PC e lancia
+`Installa Lupus.bat`:
+
+- copia il gioco in `%LOCALAPPDATA%\Lupus`;
+- crea i collegamenti "Lupus in Tabula" (Desktop e Start) e "Lupus - Spegni il server";
+- registra la voce in *App installate*;
+- propone di aprire la porta 5092 nel firewall.
+
+Il collegamento accende il server ridotto a icona e apre `http://localhost:5092`.
+`Avvia senza installare.bat` fa lo stesso direttamente dalla cartella. Le istruzioni per
+chi installa sono in `LEGGIMI.txt`.
+
+`Lupus-Installazione/app/` è generata e non va nel repository (`.gitignore`): ricreala
+con `crea-pacchetto.ps1` prima di copiare la cartella.
+
 ### Firewall di Windows
 
 Se i telefoni in Wi-Fi non raggiungono il PC, apri la porta TCP 5092 (PowerShell da

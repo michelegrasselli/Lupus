@@ -72,6 +72,10 @@ dotnet build Lupus.Web/Lupus.Web.csproj
 # Eseguibile distribuibile (include wwwroot e _framework)
 dotnet publish Lupus.Web/Lupus.Web.csproj -c Release
 # → Lupus.Web/bin/Release/net10.0/publish/Lupus.Web.exe
+
+# Pacchetto di installazione per un altro PC (icona + test + publish self-contained)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\crea-pacchetto.ps1
+# → Lupus-Installazione\app (generata, ignorata da git); sull'altro PC "Installa Lupus.bat"
 ```
 
 > La porta 5092 e il binding `http://0.0.0.0:5092` sono in `appsettings.json` (`"Urls"`),
@@ -125,7 +129,13 @@ Lupus.slnx
 ├── Lupus.Core/             # motore di gioco puro, riutilizzabile
 ├── Lupus.Core.Tests/       # harness console con scenari di regole
 └── Lupus.Web/              # Blazor Server, UI italiana, stanze multiplayer
+
+crea-pacchetto.ps1          # icona + test + publish self-contained in Lupus-Installazione\app
+Lupus-Installazione/        # installa/disinstalla/avvia/ferma (.ps1 + .bat), LEGGIMI.txt, lupus.ico
 ```
+
+Gli script `.ps1` del pacchetto restano in ASCII: PowerShell 5.1 legge i file senza BOM
+come ANSI e storpierebbe le lettere accentate.
 
 ### Lupus.Core
 
