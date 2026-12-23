@@ -131,7 +131,7 @@ Lupus.slnx
 └── Lupus.Web/              # Blazor Server, UI italiana, stanze multiplayer
 
 crea-pacchetto.ps1          # icona + test + publish self-contained in Lupus-Installazione\app
-Lupus-Installazione/        # installa/disinstalla/avvia/ferma (.ps1 + .bat), LEGGIMI.txt, lupus.ico
+Lupus-Installazione/        # installa (anche cloudflared), avvia [-Online], ferma, disinstalla; LEGGIMI.txt, lupus.ico
 ```
 
 Gli script `.ps1` del pacchetto restano in ASCII: PowerShell 5.1 legge i file senza BOM

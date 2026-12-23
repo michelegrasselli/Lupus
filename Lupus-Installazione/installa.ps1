@@ -22,9 +22,16 @@ Get-Process Lupus.Web -ErrorAction SilentlyContinue | Where-Object { $_.Path -an
   $_.Kill(); $_.WaitForExit(5000) | Out-Null
 }
 
+Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -and $_.CommandLine -match "localhost:$port" } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
 Write-Host "Copia dei file in $dest ..."
-# La cartella contiene solo il programma (partite e sessioni stanno nel browser): si sostituisce tutta.
-if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
+# La cartella contiene solo il programma (partite e sessioni stanno nel browser): si sostituisce
+# tutta, tranne cloudflared.exe scaricato da un'installazione precedente.
+if (Test-Path $dest) {
+  Get-ChildItem -Force $dest | Where-Object { $_.Name -ne 'cloudflared.exe' } | Remove-Item -Recurse -Force
+}
 New-Item -ItemType Directory -Force $dest | Out-Null
 Copy-Item -Recurse (Join-Path $src '*') $dest
 foreach ($f in 'avvia.ps1', 'ferma.ps1', 'disinstalla.ps1', 'LEGGIMI.txt') {
@@ -36,10 +43,10 @@ $ps   = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $desktop  = [Environment]::GetFolderPath('Desktop')
 $programs = [Environment]::GetFolderPath('Programs')
 $shell = New-Object -ComObject WScript.Shell
-function New-Link([string]$path, [string]$script, [string]$desc) {
+function New-Link([string]$path, [string]$script, [string]$desc, [string]$extra = '') {
   $lnk = $shell.CreateShortcut($path)
   $lnk.TargetPath       = $ps
-  $lnk.Arguments        = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $dest $script)`""
+  $lnk.Arguments        = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $dest $script)`" $extra".TrimEnd()
   $lnk.WorkingDirectory = $dest
   $lnk.IconLocation     = "$ico,0"
   $lnk.WindowStyle      = 7
@@ -49,7 +56,59 @@ function New-Link([string]$path, [string]$script, [string]$desc) {
 foreach ($p in @((Join-Path $desktop "$name.lnk"), (Join-Path $programs "$name.lnk"))) {
   New-Link $p 'avvia.ps1' 'Avvia il server di Lupus in Tabula e apre il narratore nel browser'
 }
-New-Link (Join-Path $programs 'Lupus - Spegni il server.lnk') 'ferma.ps1' 'Spegne il server di Lupus in Tabula'
+New-Link (Join-Path $programs 'Lupus - Spegni il server.lnk') 'ferma.ps1' 'Spegne il server di Lupus in Tabula e il tunnel'
+
+# --- Gioco online: cloudflared apre un tunnel in uscita verso Cloudflare, cosi' i telefoni entrano
+#     da qualsiasi rete (4G) senza aprire porte sul router. Nessun account Cloudflare richiesto.
+function Find-Cloudflared {
+  $cands = @((Join-Path $dest 'cloudflared.exe'))
+  $cmd = Get-Command cloudflared -ErrorAction SilentlyContinue
+  if ($cmd) { $cands += $cmd.Source }
+  $cands += @("${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe", "$env:ProgramFiles\cloudflared\cloudflared.exe",
+              "$env:LOCALAPPDATA\Microsoft\WinGet\Links\cloudflared.exe")
+  foreach ($c in $cands) { if ($c -and (Test-Path $c)) { return $c } }
+  return $null
+}
+$onlineName = "$name (online)"
+$cf = Find-Cloudflared
+Write-Host ''
+if ($cf) {
+  Write-Host "cloudflared gia' presente: $cf"
+  $online = $true
+} else {
+  Write-Host 'Vuoi far entrare anche giocatori da fuori casa (telefoni in 4G o su altre reti)?'
+  Write-Host 'Serve cloudflared di Cloudflare (circa 60 MB, gratuito, nessun account).'
+  $ans = Read-Host 'Scaricarlo adesso? [S/n]'
+  $online = $ans -notmatch '^[nN]'
+  if ($online) {
+    $cfDest = Join-Path $dest 'cloudflared.exe'
+    $cfUrl  = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'
+    Write-Host "Download di cloudflared da $cfUrl ..."
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+      $tmp = "$cfDest.download"
+      $ProgressPreference = 'SilentlyContinue'
+      Invoke-WebRequest $cfUrl -OutFile $tmp -UseBasicParsing
+      $sig = Get-AuthenticodeSignature $tmp
+      if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Cloudflare') {
+        Remove-Item -Force $tmp
+        throw "firma digitale non valida ($($sig.Status))"
+      }
+      Move-Item -Force $tmp $cfDest
+      $cf = $cfDest
+      Write-Host 'cloudflared scaricato e verificato (firmato da Cloudflare).'
+    } catch {
+      Write-Warning "Download di cloudflared non riuscito: $($_.Exception.Message)"
+      Write-Warning 'Il gioco funziona comunque in Wi-Fi. Per riprovare rilancia "Installa Lupus.bat".'
+      $online = $false
+    }
+  }
+}
+foreach ($p in @((Join-Path $desktop "$onlineName.lnk"), (Join-Path $programs "$onlineName.lnk"))) {
+  if ($online) {
+    New-Link $p 'avvia.ps1' 'Avvia Lupus in Tabula con il link pubblico per giocare da qualsiasi rete' '-Online'
+  } elseif (Test-Path $p) { Remove-Item -Force $p }
+}
 
 # Voce in Impostazioni > App > App installate (solo utente corrente)
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LupusInTabula'
@@ -86,6 +145,8 @@ if ($hasRule) {
 
 Write-Host ''
 Write-Host "Installazione di $name completata in $dest"
-Write-Host "Avvialo dal collegamento '$name' sul Desktop o dal menu Start:"
-Write-Host "si accende il server (finestra ridotta a icona) e si apre http://localhost:$port"
-Write-Host "Per spegnerlo chiudi quella finestra oppure usa 'Lupus - Spegni il server' dal menu Start."
+Write-Host "- '$name' (Desktop e Start): gioco per i telefoni sulla stessa Wi-Fi, apre http://localhost:$port"
+if ($online) {
+  Write-Host "- '$onlineName': accende anche il tunnel e apre il narratore sul link pubblico https://...trycloudflare.com"
+}
+Write-Host "Per spegnere: chiudi le finestre ridotte a icona oppure 'Lupus - Spegni il server' dal menu Start."

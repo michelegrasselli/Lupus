@@ -1,5 +1,6 @@
 # Rimuove "Lupus in Tabula" installato per l'utente corrente.
-# La regola del firewall resta: per toglierla vedi il messaggio finale (serve l'amministratore).
+# Toglie anche il cloudflared scaricato dall installer (non quello installato a parte).
+# La regola del firewall resta: per toglierla vedi il messaggio finale (serve l amministratore).
 $ErrorActionPreference = 'Stop'
 $desktop  = [Environment]::GetFolderPath('Desktop')
 $programs = [Environment]::GetFolderPath('Programs')
@@ -9,9 +10,15 @@ Get-Process Lupus.Web -ErrorAction SilentlyContinue | Where-Object { $_.Path -an
   $_.Kill(); $_.WaitForExit(5000) | Out-Null
 }
 
+Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -and $_.CommandLine -match 'localhost:5092' } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
 $targets = @(
   (Join-Path $desktop 'Lupus in Tabula.lnk'),
   (Join-Path $programs 'Lupus in Tabula.lnk'),
+  (Join-Path $desktop 'Lupus in Tabula (online).lnk'),
+  (Join-Path $programs 'Lupus in Tabula (online).lnk'),
   (Join-Path $programs 'Lupus - Spegni il server.lnk'),
   'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LupusInTabula'
 )

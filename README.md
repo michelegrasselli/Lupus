@@ -149,11 +149,18 @@ Poi copia l'intera cartella `Lupus-Installazione` sull'altro PC e lancia
 - copia il gioco in `%LOCALAPPDATA%\Lupus`;
 - crea i collegamenti "Lupus in Tabula" (Desktop e Start) e "Lupus - Spegni il server";
 - registra la voce in *App installate*;
+- se `cloudflared` manca, propone di scaricarlo dalla release ufficiale (firma Authenticode
+  di Cloudflare verificata) e crea il collegamento "Lupus in Tabula (online)";
 - propone di aprire la porta 5092 nel firewall.
 
-Il collegamento accende il server ridotto a icona e apre `http://localhost:5092`.
-`Avvia senza installare.bat` fa lo stesso direttamente dalla cartella. Le istruzioni per
-chi installa sono in `LEGGIMI.txt`.
+"Lupus in Tabula" accende il server ridotto a icona e apre `http://localhost:5092`.
+"Lupus in Tabula (online)" (`avvia.ps1 -Online`) accende anche un quick tunnel
+(`--logfile %TEMP%\lupus-tunnel.log`), ne legge l'indirizzo `trycloudflare.com`,
+aspetta che risponda e apre il narratore lì: la lobby dà così ai telefoni il link
+pubblico. Se il tunnel non risponde, apre in locale e mostra l'indirizzo in un avviso.
+`ferma.ps1` spegne il server e solo i tunnel verso `localhost:5092`.
+`Avvia senza installare.bat` e `Avvia online senza installare.bat` fanno lo stesso
+direttamente dalla cartella. Le istruzioni per chi installa sono in `LEGGIMI.txt`.
 
 `Lupus-Installazione/app/` è generata e non va nel repository (`.gitignore`): ricreala
 con `crea-pacchetto.ps1` prima di copiare la cartella.

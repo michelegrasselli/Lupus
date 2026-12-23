@@ -1,36 +1,63 @@
-LUPUS IN TABULA - Installazione su un altro PC
-==============================================
+LUPUS IN TABULA - Installazione sul PC che fa da host
+=====================================================
 
-Copia TUTTA questa cartella (Lupus-Installazione) sul PC di destinazione,
-ad esempio con una chiavetta USB. Non serve installare .NET: è già incluso.
-Requisiti: Windows 10/11 a 64 bit e un browser (Edge va benissimo).
+Il PC host è quello che tiene acceso il gioco: il narratore lo usa dal
+browser, i giocatori entrano dal telefono.
+
+Copia TUTTA questa cartella (Lupus-Installazione) sul PC host, ad esempio
+con una chiavetta USB. Non serve installare .NET: è già incluso.
+Requisiti: Windows 10/11 a 64 bit, un browser (Edge va benissimo) e, per
+giocare da reti diverse, una connessione a internet.
 
 
 1) INSTALLARE
-   Doppio clic su "Installa Lupus.bat".
-   - Il gioco viene copiato in %LOCALAPPDATA%\Lupus.
-   - Compaiono i collegamenti "Lupus in Tabula" sul Desktop e nel menu Start.
-   - Alla fine ti chiede se aprire la porta 5092 nel firewall: rispondi S
-     e conferma la richiesta di amministratore di Windows. Serve perché i
-     telefoni collegati alla stessa Wi-Fi possano entrare.
+   Doppio clic su "Installa Lupus.bat" e rispondi alle due domande:
+
+   a) "Scaricarlo adesso?" (cloudflared): rispondi S se vuoi far entrare
+      anche telefoni in 4G o su altre reti. Viene scaricato cloudflared di
+      Cloudflare (gratuito, nessun account), controllandone la firma
+      digitale. Se è già installato sul PC la domanda non compare.
+
+   b) "Aprirla adesso?" (porta 5092): rispondi S e conferma la richiesta di
+      amministratore di Windows. Serve ai telefoni sulla stessa Wi-Fi.
+
+   Risultato:
+   - il gioco viene copiato in %LOCALAPPDATA%\Lupus;
+   - sul Desktop e nel menu Start compaiono "Lupus in Tabula" e, se hai
+     scelto il gioco online, "Lupus in Tabula (online)";
+   - nel menu Start compare anche "Lupus - Spegni il server".
 
    Per aggiornare a una versione nuova basta rilanciare "Installa Lupus.bat"
    dalla cartella nuova: sostituisce il programma.
 
 
 2) GIOCARE
-   Doppio clic su "Lupus in Tabula" (Desktop o menu Start).
-   - Si accende il server (una finestra nera ridotta a icona sulla barra).
-     Deve restare aperta per tutta la partita.
-   - Si apre il browser su http://localhost:5092 : è la pagina del narratore.
-   - Crea la stanza: nella lobby trovi il link da dare ai telefoni
-     (http://<IP-di-questo-PC>:5092/entra/<codice>).
+   Tutti sulla stessa Wi-Fi  ->  "Lupus in Tabula"
+     Si accende il server (finestra ridotta a icona) e si apre il browser
+     su http://localhost:5092, la pagina del narratore. Crea la stanza:
+     nella lobby trovi il link da dare ai telefoni.
 
-   Per spegnere: chiudi la finestra nera, oppure menu Start >
-   "Lupus - Spegni il server". Spegnere il server chiude le stanze aperte.
+   Anche giocatori da fuori (4G)  ->  "Lupus in Tabula (online)"
+     Si accendono il server e il tunnel Cloudflare (due finestre ridotte a
+     icona). Dopo 20-40 secondi il browser si apre sull'indirizzo pubblico
+     https://....trycloudflare.com: la lobby darà a tutti un link che
+     funziona da qualsiasi rete, Wi-Fi compresa.
+     L'indirizzo cambia ogni volta che il tunnel si riaccende: crea la
+     stanza DOPO aver avviato la versione online.
+     Se il link pubblico non risponde subito compare un avviso con
+     l'indirizzo: il gioco si apre in rete locale e il tunnel resta acceso,
+     riprova quel link dopo qualche minuto.
+
+   Le finestre ridotte a icona devono restare aperte per tutta la partita.
+   Per spegnere: menu Start > "Lupus - Spegni il server" (spegne server e
+   tunnel), oppure chiudi le finestre. Spegnere chiude le stanze aperte.
+
+   Il PC host deve restare acceso e non andare in sospensione durante la
+   partita (Impostazioni > Sistema > Alimentazione).
 
 
 3) SE I TELEFONI NON SI COLLEGANO
+   Stessa Wi-Fi:
    - Telefoni e PC devono essere sulla STESSA Wi-Fi.
    - La rete Wi-Fi del PC deve essere "Privata":
      Impostazioni > Rete e Internet > Wi-Fi > (la tua rete) > Rete privata.
@@ -38,25 +65,21 @@ Requisiti: Windows 10/11 a 64 bit e un browser (Edge va benissimo).
        New-NetFirewallRule -DisplayName "Lupus 5092" -Direction Inbound -Protocol TCP -LocalPort 5092 -Action Allow -Profile Private
    - Con VPN attive o più schede di rete il link in lobby potrebbe usare
      l'indirizzo sbagliato: guarda l'IP giusto con il comando "ipconfig".
+   Online:
+   - Il servizio gratuito di Cloudflare non ha garanzie: se il link pubblico
+     non risponde mai, spegni e riaccendi "Lupus in Tabula (online)" più
+     tardi, oppure gioca in Wi-Fi.
 
 
-4) GIOCARE DA RETI DIVERSE (telefoni in 4G)
-   Serve Cloudflare Tunnel sul PC che fa da server:
-     winget install --id Cloudflare.cloudflared
-   Poi, con Lupus acceso:
-     cloudflared tunnel --url http://localhost:5092
-   Apri dal PC l'indirizzo https://....trycloudflare.com che compare:
-   la lobby mostrerà quel link pubblico da dare ai telefoni.
-   Il link cambia ogni volta che riavvii cloudflared.
-
-
-5) PROVARE SENZA INSTALLARE
+4) PROVARE SENZA INSTALLARE
    "Avvia senza installare.bat" accende il gioco direttamente da questa
-   cartella; "Spegni il server.bat" lo spegne.
+   cartella; "Avvia online senza installare.bat" fa lo stesso con il tunnel
+   (serve cloudflared già installato); "Spegni il server.bat" spegne tutto.
 
 
-6) DISINSTALLARE
+5) DISINSTALLARE
    Impostazioni > App > App installate > "Lupus in Tabula" > Disinstalla,
-   oppure "Disinstalla Lupus.bat".
+   oppure "Disinstalla Lupus.bat". Viene tolto anche il cloudflared
+   scaricato dall'installer.
    Le partite non sono salvate sul PC: esportale in JSON dal narratore se
    vuoi conservarle.

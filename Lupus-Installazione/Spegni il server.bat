@@ -1,3 +1,3 @@
 @echo off
-rem Spegne il server avviato con "Avvia senza installare"
+rem Spegne server e tunnel avviati da questa cartella
 powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0ferma.ps1"
