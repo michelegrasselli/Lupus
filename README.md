@@ -184,7 +184,7 @@ raggiunge Kestrel su `localhost`.
 # Build dell'intera soluzione
 dotnet build Lupus.slnx
 
-# Test del motore di gioco (31 scenari)
+# Test del motore di gioco (32 scenari)
 dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
 ```
 
@@ -319,7 +319,7 @@ non c'è e si passa direttamente al voto.
 Lupus.slnx
 ├── Lupus/              # vecchia app console (riferimento storico, invariata)
 ├── Lupus.Core/         # motore di gioco puro e serializzabile
-├── Lupus.Core.Tests/   # harness console con 31 scenari di regole
+├── Lupus.Core.Tests/   # harness console con 32 scenari di regole
 └── Lupus.Web/          # Blazor Server, UI italiana, stanze multiplayer
 ```
 

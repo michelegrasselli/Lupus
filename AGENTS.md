@@ -50,7 +50,7 @@ Esegui dalla root `C:\Users\miche\Desktop\PROGETTI_AI\Lupus`.
 # Build dell'intera soluzione
 dotnet build Lupus.slnx
 
-# Test del motore (harness console, 31 scenari)
+# Test del motore (harness console, 32 scenari)
 dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
 
 # Avvio web (profilo HTTP, senza certificati)
@@ -493,7 +493,7 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 
 ## 10. Test
 
-`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 31 scenari:
+`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 32 scenari:
 
 1. Protezione del Guardiano.
 2. Morte senza protezione.
@@ -526,6 +526,7 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 29. Condizioni di vittoria.
 30. Annullato avvisato subito, senza poter agire.
 31. Giro del voto: ordine orario e antiorario, salto dei morti, partenza e verso casuali.
+32. Ruoli morti chiamati nel posto del loro ruolo, in ogni combinazione di vivi e morti.
 
 Quando cambi una regola, aggiungi o aggiorna uno scenario qui e lancia il comando di test.
 

@@ -23,6 +23,7 @@ var tests = new (string Nome, Action Test)[]
     ("Copione 2: il doppione funziona allo stesso modo", () => DoppioneGuardiano(Ruolo.Copione2)),
     ("Imputato: due Imputati usano insieme i poteri copiati", DueImputati),
     ("Ruoli morti: vengono comunque chiamati", RuoliMortiChiamati),
+    ("Ruoli morti: chiamati al loro posto, non in fondo", OrdineChiamateConMorti),
     ("Gufo: ballottaggio", GufoBallottaggio),
     ("Rogo: pareggio e secondo voto", PareggioAlRogo),
     ("Rogo: secondo voto in parità, nessuno al rogo", PareggioAncheAlSecondoVoto),
@@ -682,6 +683,54 @@ static void RuoliMortiChiamati()
     EseguiNotte(p, passo => passo.Potere == Potere.Lupo ? Nome(p, "Bruno") : null);
     Require(passoVeggente.Completato && passoVeggente.Saltato,
         "La chiamata simulata doveva chiudere il passo.");
+}
+
+/// <summary>
+/// Prova tutte le combinazioni di vivi e morti tra i ruoli notturni: i morti
+/// vanno chiamati nel posto del loro ruolo, mai raccolti in fondo alla notte.
+/// </summary>
+static void OrdineChiamateConMorti()
+{
+    var ordine = Ruoli.Tutti.Where(r => r.AzioneNotturna).OrderBy(r => r.Priorita)
+        .Select(r => r.Ruolo).ToList();
+    var mortali = ordine.Where(r => r != Ruolo.Lupo).ToList();
+
+    for (int maschera = 0; maschera < 1 << mortali.Count; maschera++)
+    {
+        // Contadini in coda per non chiudere la partita, ruoli in ordine
+        // inverso per non far coincidere posti e priorità.
+        var p = Crea(ordine.AsEnumerable().Reverse().Select(r => (r.ToString(), r))
+            .Concat(Enumerable.Range(0, 20).Select(i => ($"Contadino {i}", Ruolo.Contadino)))
+            .ToArray());
+        for (int i = 0; i < mortali.Count; i++)
+        {
+            if ((maschera & (1 << i)) != 0) G(p, mortali[i].ToString()).Vivo = false;
+        }
+
+        Notte(p);
+
+        var chiamati = new List<string>();
+        while (p.PassoCorrente is { } passo)
+        {
+            var nome = p.NomeDi(passo.AttoreId);
+            if (chiamati.LastOrDefault() != nome) chiamati.Add(nome);
+
+            // Tutti puntano l'Imputato quando possono, così anche lui agisce.
+            var imputato = G(p, nameof(Ruolo.Imputato)).Id;
+            var bersaglio = passo.AttoreMorto ? null
+                : passo.OpzioniIds.Contains(imputato) && passo.Potere != Potere.Annullatore ? imputato
+                : passo.OpzioniIds.Last();
+            var esito = MotoreLupus.EseguiPasso(p, passo.Id, bersaglio);
+            Require(esito.Ok, $"{passo.Titolo}: {esito.Errore}");
+            if (!passo.Completato) MotoreLupus.ConfermaRisultato(p, passo.Id);
+        }
+
+        // Il Becchino vivo senza morti non ha nulla da fare: è l'unica assenza.
+        var attesi = ordine.Select(r => r.ToString())
+            .Where(n => n != nameof(Ruolo.Becchino) || maschera != 0);
+        Require(chiamati.SequenceEqual(attesi),
+            $"Ordine alterato dai morti: {string.Join(", ", chiamati)}.");
+    }
 }
 
 static void AnnullatoSubito()
