@@ -190,7 +190,7 @@ come ANSI e storpierebbe le lettere accentate.
 | `Services/Testi.cs` | Etichette italiane di fasi, vittorie e classi CSS. |
 | `wwwroot/app.css` | Stile a fumetti con palette giorno/notte in variabili CSS, layout responsive, componenti narratore e telefono. |
 | `wwwroot/img/` | SVG originali: 18 ritratti dei ruoli, villaggio di giorno e di notte. |
-| `wwwroot/js/narratore.js` | Voce (`speechSynthesis` italiana) e musica del Narratore AI, composta con Web Audio in un anello di 96 secondi; suoni del bosco (grilli, gufi, ululati, campane) sintetizzati e lanciati a caso; wake lock dello schermo. Nessun file audio. |
+| `wwwroot/js/narratore.js` | Voce (`speechSynthesis` italiana) e musica del Narratore AI, composta con Web Audio in un anello di 96 secondi; suoni del bosco (gufi, ululati, campane) sintetizzati e lanciati a caso; wake lock dello schermo. Nessun file audio. |
 | `wwwroot/js/lupus.js` | `lupusStorage.save/load/remove/download/copy/beep/scrollLog`. |
 
 > **Nota sul nome della pagina**: il componente si chiama `PartitaGioco`, non `Partita`, per evitare che la classe generata `Lupus.Web.Components.Pages.Partita` oscuri `Lupus.Core.Partita` nel codice generato. La route resta `/partita/{Codice}`.

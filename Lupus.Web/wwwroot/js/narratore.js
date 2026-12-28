@@ -14,11 +14,10 @@ window.lupusNarratore = (function () {
     let battitoTimer = null;
     let ctx = null;
     let uscitaMusica = null;    // volume scelto dall'utente
-    let uscitaSuoni = null;     // grilli, gufi, ululati, campane
+    let uscitaSuoni = null;     // gufi, ululati, campane
     let attenuatore = null;     // si abbassa mentre il narratore parla
     let suoni = {};             // i suoni già calcolati
     let suoniTimer = null;
-    let tappeto = null;         // i grilli in corso
     let notte = null;           // null finché la partita non è avviata
     let scenaSuonata = null;
     let ultimoSuono = '';
@@ -68,7 +67,7 @@ window.lupusNarratore = (function () {
         if (blocco) { blocco.release().catch(function () { }); blocco = null; }
         if (ctx) { ctx.close().catch(function () { }); ctx = null; }
         musicaAvviata = sbloccato = voceMia = false;
-        tappeto = notte = scenaSuonata = null;
+        notte = scenaSuonata = null;
         suoni = {};
     }
 
@@ -577,11 +576,9 @@ window.lupusNarratore = (function () {
 
     // --- Suoni del villaggio e del bosco ------------------------------------
 
-    // Grilli sotto tutta la notte; gufi, ululati e campane lontane a caso. I
-    // momenti li decide solo il caso, mai la partita: un gufo che canta non
+    // Gufi, ululati e campane lontane arrivano a caso. I momenti li decide solo il caso, mai la partita: un gufo che canta non
     // vuol dire nulla su chi è sveglio.
     const SUONI = {
-        grilli: { durata: 12, forza: 0.05, suona: grilli },
         gufo: { durata: 6, forza: 0.16, suona: gufo },
         civetta: { durata: 5, forza: 0.1, suona: civetta },
         ululato: { durata: 9, forza: 0.16, suona: function (o, u, c) { ululato(o, u, 0.1, 330, 4.2, c); } },
@@ -623,8 +620,7 @@ window.lupusNarratore = (function () {
         const diretto = o.createGain();
         diretto.gain.value = 0.5;
         entrata.connect(diretto).connect(o.destination);
-        // I grilli stanno tutt'intorno: con l'eco diventerebbero un fruscio.
-        if (suono !== SUONI.grilli) entrata.connect(lontano).connect(o.destination);
+        entrata.connect(lontano).connect(o.destination);
         suono.suona(o, entrata, caso);
         const b = await renderizza(o);
 
@@ -632,8 +628,7 @@ window.lupusNarratore = (function () {
         for (let c = 0; c < 2; c++) for (const x of b.getChannelData(c)) picco = Math.max(picco, Math.abs(x));
         for (let c = 0; c < 2; c++) {
             const d = b.getChannelData(c);
-            const sfuma = suono === SUONI.grilli ? 0 : FREQUENZA / 2;
-            for (let i = 0; i < d.length; i++) d[i] *= Math.min(1, (d.length - 1 - i) / (sfuma || 1)) / (picco || 1);
+            for (let i = 0; i < d.length; i++) d[i] *= Math.min(1, (d.length - 1 - i) / (FREQUENZA / 2)) / (picco || 1);
         }
         return b;
     }
@@ -647,36 +642,9 @@ window.lupusNarratore = (function () {
         if (!ctx || notte === null || notte === scenaSuonata || !suoni.rintocchi) return;
         scenaSuonata = notte;
         clearTimeout(suoniTimer);
-        if (tappeto) {
-            const vecchio = tappeto;
-            tappeto = null;
-            vecchio.volume.gain.setTargetAtTime(0, ctx.currentTime, 1.5);
-            vecchio.sorgenti.forEach(function (s) { s.stop(ctx.currentTime + 8); });
-        }
-
         // La campana segna il vespro e il mattino.
         suona('rintocchi', 0);
-        if (notte) stendiGrilli();
         prossimoSuono();
-    }
-
-    function stendiGrilli() {
-        if (!suoni.grilli) return;
-        const volume = ctx.createGain();
-        volume.gain.value = 0;
-        volume.gain.setTargetAtTime(SUONI.grilli.forza, ctx.currentTime + 1, 4);
-        volume.connect(uscitaSuoni);
-        // Due prati a velocità diverse: insieme non si ripetono mai uguali.
-        const sorgenti = [[-0.6, 1, 0], [0.6, 0.93, 5]].map(function (v) {
-            const s = ctx.createBufferSource();
-            s.buffer = suoni.grilli;
-            s.loop = true;
-            s.playbackRate.value = v[1];
-            s.connect(panorama(ctx, v[0])).connect(volume);
-            s.start(0, v[2]);
-            return s;
-        });
-        tappeto = { volume: volume, sorgenti: sorgenti };
     }
 
     function prossimoSuono() {
@@ -719,30 +687,6 @@ window.lupusNarratore = (function () {
             osc.start(t);
             osc.stop(t + durata);
         });
-    }
-
-    function grilli(o, uscita, caso) {
-        const n = SUONI.grilli.durata * FREQUENZA;
-        const b = o.createBuffer(2, n, FREQUENZA);
-        // [altezza, secondi tra i versi, sillabe, forza, canale più vicino]
-        [[4300, 0.75, 4, 1, 0], [4650, 1, 3, 0.7, 1], [3950, 1.2, 5, 0.5, 0], [4480, 0.6, 3, 0.35, 1]].forEach(function (v) {
-            for (let t = caso() * 0.4; t < SUONI.grilli.durata - 0.4; t += v[1] * (0.94 + caso() * 0.12)) {
-                if (caso() < 0.12) continue;
-                for (let k = 0; k < v[2]; k++) {
-                    const da = Math.floor((t + k * 0.04) * FREQUENZA);
-                    const lungo = Math.floor(0.024 * FREQUENZA);
-                    for (let i = 0; i < lungo; i++) {
-                        const x = Math.sin(2 * Math.PI * v[0] * i / FREQUENZA) * Math.pow(Math.sin(Math.PI * i / lungo), 2) * v[3];
-                        b.getChannelData(v[4])[da + i] += x;
-                        b.getChannelData(1 - v[4])[da + i] += x * 0.4;
-                    }
-                }
-            }
-        });
-        const s = o.createBufferSource();
-        s.buffer = b;
-        s.connect(uscita);
-        s.start();
     }
 
     function gufo(o, uscita) {

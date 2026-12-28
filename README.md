@@ -266,7 +266,7 @@ Home o nella lobby, la partita la conduce il dispositivo e giocate tutti:
 Da lì fa tutto lui: cala la notte, sveglia i ruoli uno alla volta e aspetta che scelgano dal
 telefono, racconta l'alba, apre il dibattito (5 minuti, modificabili nella lobby), chiama i voti
 uno per uno e ricomincia. Sotto la voce suona piano una musica da bosco notturno,
-con grilli, gufi, ululati e campane lontane.
+con gufi, ululati e campane lontane.
 
 - **Non dice più di un narratore vero.** Lo schermo non mostra mai ruoli o azioni. I ruoli morti o
   senza azioni vengono chiamati con le stesse parole e un'attesa casuale di 5 secondi, più o meno 2.
