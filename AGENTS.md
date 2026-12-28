@@ -18,7 +18,7 @@ Stato attuale:
 - **Giocatori dal telefono**: ruolo privato, azioni notturne, voto
   del rogo e ballottaggio a giro, uno alla volta, con voti visibili a tutti in diretta.
 - **Narratore AI** (facoltativo): un flag in Home e in lobby affida la conduzione al server. Il
-  dispositivo resta sul tavolo, parla dagli altoparlanti con una musica di sottofondo, sveglia
+  dispositivo resta sul tavolo, parla dagli altoparlanti con musica e suoni del bosco, sveglia
   i ruoli uno alla volta, aspetta le azioni, tiene il dibattito (5 minuti) e apre il voto.
 - **Giocatori AI**: posti affidati al server che giocano come persone (azioni notturne,
   conferme, voto, ballottaggio) usando solo la vista filtrata del proprio ruolo.
@@ -54,7 +54,7 @@ Esegui dalla root `C:\Users\miche\Desktop\PROGETTI_AI\Lupus`.
 # Build dell'intera soluzione
 dotnet build Lupus.slnx
 
-# Test del motore (harness console, 36 scenari)
+# Test del motore (harness console, 37 scenari)
 dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
 
 # Avvio web (profilo HTTP, senza certificati)
@@ -152,7 +152,7 @@ come ANSI e storpierebbe le lettere accentate.
 | `MotoreLupus.cs` | Tutte le transizioni di stato e le regole notturne/di voto. Unica fonte di verità. |
 | `CreazionePartita.cs` | Validazione configurazione, creazione giocatori, assegnazione casuale dei ruoli (o esplicita da una mappa nome→ruolo). |
 | `GiroVoto.cs` | Ordine del voto: vivo di partenza e verso casuali, poi in cerchio secondo `Partita.Giocatori` saltando i morti. |
-| `VoceNarratore.cs` | Frasi e tempi del Narratore AI. Di notte dipendono **solo dal ruolo chiamato**; di giorno solo da informazioni pubbliche. |
+| `VoceNarratore.cs` | Frasi e tempi del Narratore AI. Un'istanza per partita pesca le varianti da un mazzo, senza ripeterle finché non finiscono. Di notte dipendono **solo dal ruolo chiamato**; di giorno solo da informazioni pubbliche. |
 | `Preset.cs` | 5 preset storici (Rapida 6, Classica 8, Villaggio 10, Caos 14, Completa 18): restano come API del motore, ma la Home non li usa più. |
 | `Serializzazione.cs` | JSON con enum come stringhe, wrapper `SalvataggioPartita`, deserializzazione tollerante. |
 
@@ -190,7 +190,7 @@ come ANSI e storpierebbe le lettere accentate.
 | `Services/Testi.cs` | Etichette italiane di fasi, vittorie e classi CSS. |
 | `wwwroot/app.css` | Stile a fumetti con palette giorno/notte in variabili CSS, layout responsive, componenti narratore e telefono. |
 | `wwwroot/img/` | SVG originali: 18 ritratti dei ruoli, villaggio di giorno e di notte. |
-| `wwwroot/js/narratore.js` | Voce (`speechSynthesis` italiana) e musica del Narratore AI, composta con Web Audio in un anello di 96 secondi; wake lock dello schermo. Nessun file audio. |
+| `wwwroot/js/narratore.js` | Voce (`speechSynthesis` italiana) e musica del Narratore AI, composta con Web Audio in un anello di 96 secondi; suoni del bosco (grilli, gufi, ululati, campane) sintetizzati e lanciati a caso; wake lock dello schermo. Nessun file audio. |
 | `wwwroot/js/lupus.js` | `lupusStorage.save/load/remove/download/copy/beep/scrollLog`. |
 
 > **Nota sul nome della pagina**: il componente si chiama `PartitaGioco`, non `Partita`, per evitare che la classe generata `Lupus.Web.Components.Pages.Partita` oscuri `Lupus.Core.Partita` nel codice generato. La route resta `/partita/{Codice}`.
@@ -348,6 +348,13 @@ esistente, autorizzazione, e `Partita.PassoCorrente?.Id == passoId`.
   contengono nomi. Il singolare resta anche con i doppioni, e all'Imputato non si dice quale potere
   ha copiato. All'alba si leggono solo gli eventi non `Riservato`. I ruoli dei caduti e del
   condannato non vengono rivelati fino alla fine.
+- **Varianti**: la scelta della frase è solo casuale e tutte le varianti di un ruolo dipendono solo dal
+  ruolo. Non aggiungere varianti legate a morti, azioni riuscite o fase della partita.
+- **Suoni**: gufi, ululati e campane hanno tempi casuali decisi dal browser. Non legarli mai a un ruolo o
+  a un'azione: diventerebbero un indizio. Solo giorno e notte (pubblici) cambiano la scena sonora.
+- **Scelta della voce**: prima le maschili, poi le naturali (Giuseppe, Diego). Su Windows le naturali ci sono solo
+  in Edge: `avvia.ps1` apre Edge e `linkEdge` lo propone dagli altri browser. Il tono va lasciato quasi
+  intatto: abbassarlo molto rende la voce metallica.
 - **Voce e tempo**: il server aspetta che il browser confermi ogni battuta. Il dispositivo manda un
   battito ogni 3 secondi: se tace per 10, o se il tavolo mette in pausa, la partita si ferma e
   riprende da lì. Parla un solo dispositivo alla volta.
@@ -532,7 +539,7 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 
 ## 10. Test
 
-`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 36 scenari:
+`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 37 scenari:
 
 1. Protezione del Guardiano.
 2. Morte senza protezione.
@@ -567,9 +574,10 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 31. Giro del voto: ordine orario e antiorario, salto dei morti, partenza e verso casuali.
 32. Ruoli morti chiamati nel posto del loro ruolo, in ogni combinazione di vivi e morti.
 33. Ruoli vivi senza azioni chiamati lo stesso: stessa sequenza ogni notte.
-34. Narratore AI: le battute della notte sono identiche con ruoli vivi, morti o senza azioni, e non contengono nomi.
-35. Narratore AI: attese simulate casuali tra 3 e 7 secondi.
-36. Narratore AI: rimescolare i ruoli conserva la composizione e un solo capobranco.
+34. Narratore AI: le battute possibili della notte sono identiche con ruoli vivi, morti o senza azioni, e non contengono nomi.
+35. Narratore AI: le battute cambiano e non si ripetono finché ce ne sono altre.
+36. Narratore AI: attese simulate casuali tra 3 e 7 secondi.
+37. Narratore AI: rimescolare i ruoli conserva la composizione e un solo capobranco.
 
 Quando cambi una regola, aggiungi o aggiorna uno scenario qui e lancia il comando di test.
 

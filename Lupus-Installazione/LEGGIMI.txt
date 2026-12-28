@@ -68,9 +68,10 @@ giocare da reti diverse, una connessione a internet.
    - Lo schermo non mostra ruoli: può guardarlo chiunque.
    - Il narratore sveglia i ruoli, aspetta le scelte dai telefoni, apre il
      dibattito (5 minuti, modificabili nella lobby) e poi il voto.
-   - Voce e volumi si regolano in "Voce e musica". Edge ha le voci più
-     naturali. Se non c'è nessuna voce italiana, aggiungila da
-     Impostazioni > Data/ora e lingua > Riconoscimento vocale.
+   - Il gioco si apre in Microsoft Edge, che ha le voci italiane più
+     naturali (serve internet). Con un altro browser premi "Apri in Edge".
+   - Voce e volumi si regolano in "Voce, musica e suoni".
+   - Grilli, gufi, ululati e campane arrivano a caso: non sono indizi.
    - Sul tavolo puoi usare anche un telefono o un tablet: apri lì il gioco
      con la versione online, che tiene acceso lo schermo da sola. In sola
      Wi-Fi disattiva il blocco automatico dello schermo.

@@ -26,6 +26,7 @@ var tests = new (string Nome, Action Test)[]
     ("Ruoli morti: chiamati al loro posto, non in fondo", OrdineChiamateConMorti),
     ("Ruoli vivi senza azioni: chiamati lo stesso ogni notte", SenzaAzioneChiamati),
     ("Narratore AI: la voce non distingue vivi, morti e senza azioni", VoceNarratoreRiservata),
+    ("Narratore AI: le battute cambiano e non si ripetono di fila", BattuteVarie),
     ("Narratore AI: attese simulate tra 3 e 7 secondi", AtteseSimulate),
     ("Narratore AI: rimescola i ruoli senza cambiare la composizione", RimescolaRuoli),
     ("Gufo: ballottaggio", GufoBallottaggio),
@@ -816,6 +817,9 @@ static void VoceNarratoreRiservata()
         .ToArray();
     var p = Crea(giocatori);
 
+    var voce = new VoceNarratore();
+    var chiamate = 0;
+
     List<string> Copione(bool giocaLaNotte)
     {
         var battute = new List<string>();
@@ -826,8 +830,18 @@ static void VoceNarratoreRiservata()
             if (passo.Priorita != precedente)
             {
                 var ruolo = VoceNarratore.RuoloDaChiamare(passo);
-                battute.Add(VoceNarratore.Sveglia(ruolo));
-                battute.Add(VoceNarratore.Addormenta(ruolo));
+                var sveglia = voce.Sveglia(ruolo);
+                Require(VoceNarratore.ModiDiSvegliare(ruolo).Any(m =>
+                        VoceNarratore.Domande(ruolo).Any(d => sveglia == $"{m} {d}")),
+                    $"Battuta fuori copione: '{sveglia}'.");
+                Require(VoceNarratore.ModiDiAddormentare(ruolo).Contains(voce.Addormenta(ruolo)),
+                    "Battuta fuori copione.");
+
+                // Tutto ciò che la voce può dire a questo ruolo.
+                battute.AddRange(VoceNarratore.ModiDiSvegliare(ruolo));
+                battute.AddRange(VoceNarratore.Domande(ruolo));
+                battute.AddRange(VoceNarratore.ModiDiAddormentare(ruolo));
+                chiamate++;
                 precedente = passo.Priorita;
             }
 
@@ -844,7 +858,7 @@ static void VoceNarratoreRiservata()
 
     Notte(p);
     var primaNotte = Copione(true);
-    Require(primaNotte.Count == notturni.Count * 2, $"Dovevano essere chiamati tutti i ruoli: {primaNotte.Count / 2}.");
+    Require(chiamate == notturni.Count, $"Dovevano essere chiamati tutti i ruoli: {chiamate}.");
 
     foreach (var g in p.Giocatori.Where(g => notturni.Contains(g.Ruolo) && g.Ruolo != Ruolo.Lupo)) g.Vivo = false;
     p.Fase = FasePartita.NotteIntro;
@@ -857,9 +871,40 @@ static void VoceNarratoreRiservata()
 
     // All'alba si leggono solo gli eventi pubblici.
     p.RisultatoNotte = new RisultatoNotte();
+    p.RisultatoNotte.MortiIds.Add(Nome(p, "Paesano1")!);
     p.AggiungiEvento(p.RisultatoNotte, "Stanotte ci ha lasciato Paesano1...");
     p.AggiungiEvento(p.RisultatoNotte, "Paesano2 è il Diavolo", true);
-    Require(VoceNarratore.Alba(p) == "Stanotte ci ha lasciato Paesano1.", $"Alba inattesa: '{VoceNarratore.Alba(p)}'.");
+    for (int i = 0; i < 20; i++)
+    {
+        var alba = voce.Alba(p);
+        Require(alba.Contains("Paesano1") && !alba.Contains("Paesano2") && !alba.Contains("Diavolo"),
+            $"Alba inattesa: '{alba}'.");
+    }
+}
+
+static void BattuteVarie()
+{
+    var voce = new VoceNarratore();
+    string? precedente = null;
+    var dette = new HashSet<string>();
+
+    for (int i = 0; i < 60; i++)
+    {
+        var frase = voce.Risveglio();
+        Require(frase != precedente, "Il narratore ripete due volte di fila la stessa frase.");
+        precedente = frase;
+        dette.Add(frase);
+        if (i == 4) Require(dette.Count == 5, "Una frase torna prima che le altre siano state dette.");
+    }
+
+    // Le varianti con i nomi devono sempre dire chi vota e chi è votato.
+    for (int i = 0; i < 20; i++)
+    {
+        var voto = voce.VotoDato("Anna", "Bruno");
+        Require(voto.Contains("Anna") && voto.Contains("Bruno"), $"Voto poco chiaro: '{voto}'.");
+        Require(voce.Rogo("Carla").Contains("Carla"), "Il rogo deve dire il nome.");
+        Require(voce.TurnoDiVoto("Dario", i % 2 == 0).Contains("Dario"), "Il turno deve dire il nome.");
+    }
 }
 
 static void AtteseSimulate()

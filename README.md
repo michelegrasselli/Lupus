@@ -265,7 +265,8 @@ Home o nella lobby, la partita la conduce il dispositivo e giocate tutti:
 
 Da lì fa tutto lui: cala la notte, sveglia i ruoli uno alla volta e aspetta che scelgano dal
 telefono, racconta l'alba, apre il dibattito (5 minuti, modificabili nella lobby), chiama i voti
-uno per uno e ricomincia. Sotto la voce suona piano una musica da bosco notturno.
+uno per uno e ricomincia. Sotto la voce suona piano una musica da bosco notturno,
+con grilli, gufi, ululati e campane lontane.
 
 - **Non dice più di un narratore vero.** Lo schermo non mostra mai ruoli o azioni. I ruoli morti o
   senza azioni vengono chiamati con le stesse parole e un'attesa casuale di 5 secondi, più o meno 2.
@@ -273,8 +274,11 @@ uno per uno e ricomincia. Sotto la voce suona piano una musica da bosco notturno
   li conosce.
 - **Comandi sul tavolo**: pausa, "Passate subito al voto", voto a voce per chi ha il telefono
   scarico e, dopo un minuto di attesa, "Prosegui senza aspettare".
-- **Voce**: usa le voci italiane del dispositivo. In "Voce e musica" puoi sceglierne un'altra e
-  regolare i volumi. Edge offre le più naturali, ma quelle online richiedono internet.
+- **Voce**: preferisce una voce maschile naturale. Su Windows le voci naturali esistono solo in
+  Microsoft Edge e richiedono internet: per questo "Lupus in Tabula" si apre in Edge, e dagli altri
+  browser compare "Apri in Edge". In "Voce, musica e suoni" puoi cambiare voce e regolare i volumi.
+- **Battute**: ogni momento ha più frasi, pescate a caso senza ripeterle finché non sono finite.
+- **Suoni del bosco**: arrivano a caso e non dipendono dalla partita. Un gufo che canta non è un indizio.
 - **Schermo**: su `localhost` o con il link `https` del tunnel resta acceso da solo. Se il tavolo usa un
   telefono o tablet su `http://<IP>`, disattiva il blocco automatico: a schermo spento la partita
   si ferma e riprende quando lo riaccendi.

@@ -56,6 +56,7 @@ public sealed class NarratoreAi : BackgroundService
         ILogger logger,
         CancellationToken arresto)
     {
+        private readonly VoceNarratore voce = new();
         private Partita P => stanza.Partita;
         private string Host => stanza.HostToken;
 
@@ -103,12 +104,12 @@ public sealed class NarratoreAi : BackgroundService
 
             if (turno == 1 && !regia.Presentata)
             {
-                await DiAsync(VoceNarratore.Benvenuto());
+                await DiAsync(voce.Benvenuto());
                 regia.Presentata = true;
                 await AttendiAsync(TimeSpan.FromSeconds(15));
             }
 
-            await DiAsync(VoceNarratore.CalaLaNotte(turno));
+            await DiAsync(voce.CalaLaNotte(turno));
             await AttendiAsync(TimeSpan.FromSeconds(5));
             Verifica(await stanze.IniziaNotteAsync(stanza, Host));
         }
@@ -119,7 +120,7 @@ public sealed class NarratoreAi : BackgroundService
                 await ChiamaAsync(passo.Priorita, VoceNarratore.RuoloDaChiamare(passo));
 
             await AttendiAsync(VoceNarratore.PausaTraRuoli());
-            await DiAsync(VoceNarratore.Risveglio());
+            await DiAsync(voce.Risveglio());
             Verifica(await stanze.RisolviNotteAsync(stanza, Host));
         }
 
@@ -130,7 +131,7 @@ public sealed class NarratoreAi : BackgroundService
         /// </summary>
         private async Task ChiamaAsync(int priorita, Ruolo ruolo)
         {
-            await DiAsync(VoceNarratore.Sveglia(ruolo));
+            await DiAsync(voce.Sveglia(ruolo));
 
             regia.ConsumaSalto();
             regia.PrioritaChiamata = priorita;
@@ -158,7 +159,7 @@ public sealed class NarratoreAi : BackgroundService
                 else if (trascorso.TotalSeconds >= sollecito)
                 {
                     sollecito += SecondiSollecito;
-                    await DiAsync(VoceNarratore.SollecitoNotte());
+                    await DiAsync(voce.SollecitoNotte());
                 }
 
                 if (!regia.PuoProseguire && trascorso.TotalSeconds >= SecondiProseguire)
@@ -178,7 +179,7 @@ public sealed class NarratoreAi : BackgroundService
             if (trascorso < minimo)
                 await AttendiAsync(minimo - trascorso);
 
-            await DiAsync(VoceNarratore.Addormenta(ruolo));
+            await DiAsync(voce.Addormenta(ruolo));
             await AttendiAsync(VoceNarratore.PausaTraRuoli());
         }
 
@@ -210,7 +211,7 @@ public sealed class NarratoreAi : BackgroundService
 
         private async Task AnnunciaAlbaAsync()
         {
-            var (eventi, gufo) = stanze.Leggi(() => (VoceNarratore.Alba(P), VoceNarratore.Gufo(P)));
+            var (eventi, gufo) = stanze.Leggi(() => (voce.Alba(P), voce.Gufo(P)));
 
             await AttendiAsync(TimeSpan.FromSeconds(1.5));
             if (eventi.Length > 0) await DiAsync(eventi);
@@ -222,7 +223,7 @@ public sealed class NarratoreAi : BackgroundService
         {
             var durata = stanze.Leggi(() => P.TimerSecondi);
             regia.ConsumaSalto();
-            await DiAsync(VoceNarratore.ApriDibattito(durata));
+            await DiAsync(voce.ApriDibattito(durata));
 
             regia.SecondiDibattito = durata;
             await stanze.NotificaAsync(stanza.Codice);
@@ -239,29 +240,29 @@ public sealed class NarratoreAi : BackgroundService
                 {
                     avvisato = true;
                     // Il dibattito continua mentre il narratore parla.
-                    regia.NuovaBattuta(VoceNarratore.UltimoMinuto());
+                    regia.NuovaBattuta(voce.UltimoMinuto());
                     await stanze.NotificaAsync(stanza.Codice);
                 }
             }
 
             regia.SecondiDibattito = null;
-            await DiAsync(VoceNarratore.ChiudiDibattito());
+            await DiAsync(voce.ChiudiDibattito());
             Verifica(await stanze.ApriVotoAsync(stanza, Host));
         }
 
         private async Task VotoAsync(bool ballottaggio)
         {
             var apertura = stanze.Leggi(() => ballottaggio
-                ? VoceNarratore.ApriBallottaggio(
+                ? voce.ApriBallottaggio(
                     P.BallottaggioIds.Select(P.NomeDi).ToList(), stanza.BallottaggioDaPareggio, stanza.Giro.Orario)
-                : VoceNarratore.ApriVoto(stanza.Giro.Orario));
+                : voce.ApriVoto(stanza.Giro.Orario));
             await DiAsync(apertura);
 
             var precedente = "";
             while (stanze.Leggi(() => stanza.VotanteCorrenteId) is { } votanteId)
             {
                 var nome = stanze.Leggi(() => P.NomeDi(votanteId));
-                await DiAsync(precedente + VoceNarratore.TurnoDiVoto(nome, precedente.Length == 0));
+                await DiAsync(precedente + voce.TurnoDiVoto(nome, precedente.Length == 0));
 
                 regia.VotanteChiamatoId = votanteId;
                 await stanze.NotificaAsync(stanza.Codice);
@@ -274,7 +275,7 @@ public sealed class NarratoreAi : BackgroundService
                     if (trascorso.TotalSeconds >= sollecito)
                     {
                         sollecito += SecondiSollecito;
-                        await DiAsync(VoceNarratore.SollecitoVoto(nome));
+                        await DiAsync(voce.SollecitoVoto(nome));
                     }
 
                     await AttendiAsync(Passo);
@@ -282,10 +283,10 @@ public sealed class NarratoreAi : BackgroundService
                 }
 
                 regia.VotanteChiamatoId = null;
-                precedente = VoceNarratore.VotoDato(nome, stanze.Leggi(() => P.NomeDi(votatoId))) + " ";
+                precedente = voce.VotoDato(nome, stanze.Leggi(() => P.NomeDi(votatoId))) + " ";
             }
 
-            await DiAsync(precedente + VoceNarratore.VotoConcluso());
+            await DiAsync(precedente + voce.VotoConcluso());
             await AttendiAsync(TimeSpan.FromSeconds(2));
 
             var esito = ballottaggio
@@ -305,7 +306,7 @@ public sealed class NarratoreAi : BackgroundService
 
         private async Task AnnunciaRogoAsync()
         {
-            await DiAsync(VoceNarratore.Rogo(
+            await DiAsync(voce.Rogo(
                 stanze.Leggi(() => P.UltimoRogoId is { } id ? P.NomeDi(id) : null)));
             await AttendiAsync(TimeSpan.FromSeconds(6));
         }
@@ -319,7 +320,7 @@ public sealed class NarratoreAi : BackgroundService
             else if (stanze.Leggi(() => P.RisultatoNotte != null))
                 await AnnunciaAlbaAsync();
 
-            await DiAsync(stanze.Leggi(() => VoceNarratore.Vittoria(P)));
+            await DiAsync(stanze.Leggi(() => voce.Vittoria(P)));
             regia.Terminata = true;
             await stanze.NotificaAsync(stanza.Codice);
         }

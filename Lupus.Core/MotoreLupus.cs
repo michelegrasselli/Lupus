@@ -1056,11 +1056,7 @@ public static class MotoreLupus
     private static string ComeSimulare(Ruolo ruolo) =>
         $"chiamalo ad alta voce come sempre, chiedi «{DomandaRuolo(ruolo)}», aspetta qualche secondo e prosegui.";
 
-    /// <summary>
-    /// La domanda da fare ad alta voce al ruolo. All'Imputato non si dice mai
-    /// quale potere ha copiato: rivelerebbe chi lo ha puntato.
-    /// </summary>
-    internal static string DomandaRuolo(Ruolo ruolo) => ruolo == Ruolo.Imputato
+    private static string DomandaRuolo(Ruolo ruolo) => ruolo == Ruolo.Imputato
         ? "Quale potere copiato userai stanotte?"
         : DescrizionePotere(PoterePerRuolo(ruolo));
 

@@ -121,7 +121,9 @@ else
             <main class="game-main">
                 @if (regia != null)
                 {
-                    <AudioNarratore Regia="regia" OnCambiata="OnStanzaAggiornata" />
+                    <AudioNarratore Regia="regia"
+                                    Notte="@(stanza is { Avviata: true } avviata ? Scena.DiNotte(avviata.Partita.Fase, avviata.Partita.Esito) : null)"
+                                    OnCambiata="OnStanzaAggiornata" />
                 }
 
                 @if (regia != null && stanza.Avviata)

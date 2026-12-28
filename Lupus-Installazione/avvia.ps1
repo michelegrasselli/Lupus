@@ -100,4 +100,7 @@ if ($Online) {
   }
 }
 
-if ($NoBrowser) { Write-Host "Narratore: $url" } else { Start-Process $url }
+if ($NoBrowser) { Write-Host "Narratore: $url"; return }
+# Si preferisce Edge: e' l'unico browser con le voci italiane naturali per il Narratore AI.
+# Se manca si usa il browser predefinito.
+try { Start-Process msedge.exe -ArgumentList $url } catch { Start-Process $url }

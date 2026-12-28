@@ -5,7 +5,7 @@
 @if (Regia.HaLaVoce(dispositivoId))
 {
     <details class="card audio-card">
-        <summary>🔊 Voce e musica</summary>
+        <summary>🔊 Voce, musica e suoni</summary>
 
         <div class="audio-righe">
             <label>
@@ -32,6 +32,10 @@
                 <span>Volume musica</span>
                 <input type="range" min="0" max="1" step="0.05" value="@Numero(volumeMusica)" @onchange="CambiaVolumeMusica" />
             </label>
+            <label>
+                <span>Volume suoni del bosco</span>
+                <input type="range" min="0" max="1" step="0.05" value="@Numero(volumeSuoni)" @onchange="CambiaVolumeSuoni" />
+            </label>
         </div>
 
         @if (!Regia.StaParlando)
@@ -39,6 +43,14 @@
             <button type="button" class="btn btn-ghost btn-sm" @onclick="Prova">Prova la voce</button>
         }
     </details>
+
+    @if (edgeUrl != null)
+    {
+        <div class="alert alert-info">
+            <span>Questo browser non ha le voci italiane più naturali: il narratore parla molto meglio in Microsoft Edge.</span>
+            <a class="btn btn-ghost btn-sm" href="@edgeUrl">Apri in Edge</a>
+        </div>
+    }
 
     @if (!schermoAcceso)
     {
@@ -69,6 +81,9 @@ else
 @code {
     [Parameter, EditorRequired] public RegiaNarratore Regia { get; set; } = default!;
 
+    /// <summary>Di notte grilli e gufi, di giorno uccelli; null prima dell'avvio.</summary>
+    [Parameter] public bool? Notte { get; set; }
+
     /// <summary>La voce è arrivata o cambiata: la pagina deve ridisegnarsi.</summary>
     [Parameter] public EventCallback OnCambiata { get; set; }
 
@@ -81,8 +96,12 @@ else
     private string voce = "";
     private double volumeVoce = 1;
     private double volumeMusica = 0.35;
+    private double volumeSuoni = 0.6;
+    private string? edgeUrl;
+    private bool? notteInviata;
 
-    private sealed record StatoAudio(bool Sbloccato, double VolumeVoce, double VolumeMusica);
+    private sealed record StatoAudio(
+        bool Sbloccato, double VolumeVoce, double VolumeMusica, double VolumeSuoni, string? EdgeUrl);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -95,8 +114,16 @@ else
             riferimento ??= DotNetObjectReference.Create(this);
 
             var stato = await JS.InvokeAsync<StatoAudio>("lupusNarratore.avvia", riferimento);
-            (volumeVoce, volumeMusica) = (stato.VolumeVoce, stato.VolumeMusica);
+            (volumeVoce, volumeMusica, volumeSuoni) = (stato.VolumeVoce, stato.VolumeMusica, stato.VolumeSuoni);
+            edgeUrl = stato.EdgeUrl;
+            notteInviata = null;
             StateHasChanged();
+        }
+
+        if (Notte is { } notte && notte != notteInviata)
+        {
+            notteInviata = notte;
+            await JS.InvokeVoidAsync("lupusNarratore.scena", notte);
         }
 
         await DiBattutaAsync();
@@ -182,6 +209,12 @@ else
     {
         volumeMusica = Leggi(e);
         await JS.InvokeVoidAsync("lupusNarratore.impostaVolumeMusica", volumeMusica);
+    }
+
+    private async Task CambiaVolumeSuoni(ChangeEventArgs e)
+    {
+        volumeSuoni = Leggi(e);
+        await JS.InvokeVoidAsync("lupusNarratore.impostaVolumeSuoni", volumeSuoni);
     }
 
     private async Task Prova() => await JS.InvokeVoidAsync("lupusNarratore.prova");
