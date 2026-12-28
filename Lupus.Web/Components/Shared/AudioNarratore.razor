@@ -1,6 +1,7 @@
 @* Gli altoparlanti del Narratore AI: collega questo dispositivo alla regia, pronuncia le battute e regola voce e musica. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject VoceNeurale Sintesi
 
 @if (Regia.HaLaVoce(dispositivoId))
 {
@@ -10,13 +11,17 @@
         <div class="audio-righe">
             <label>
                 <span>Voce</span>
-                @if (voci.Length == 0)
+                @if (voci.Length == 0 && !Sintesi.Disponibile)
                 {
                     <em class="muted small">Nessuna voce italiana su questo dispositivo: installane una dalle impostazioni di sistema.</em>
                 }
                 else
                 {
                     <select value="@voce" @onchange="CambiaVoce" aria-label="Voce del narratore">
+                        @if (Sintesi.Disponibile)
+                        {
+                            <option value="">Voce del narratore</option>
+                        }
                         @foreach (var nome in voci)
                         {
                             <option value="@nome">@nome</option>
@@ -43,14 +48,6 @@
             <button type="button" class="btn btn-ghost btn-sm" @onclick="Prova">Prova la voce</button>
         }
     </details>
-
-    @if (edgeUrl != null)
-    {
-        <div class="alert alert-info">
-            <span>Questo browser non ha le voci italiane più naturali: il narratore parla molto meglio in Microsoft Edge.</span>
-            <a class="btn btn-ghost btn-sm" href="@edgeUrl">Apri in Edge</a>
-        </div>
-    }
 
     @if (!schermoAcceso)
     {
@@ -97,11 +94,10 @@ else
     private double volumeVoce = 1;
     private double volumeMusica = 0.35;
     private double volumeSuoni = 0.6;
-    private string? edgeUrl;
     private bool? notteInviata;
 
     private sealed record StatoAudio(
-        bool Sbloccato, double VolumeVoce, double VolumeMusica, double VolumeSuoni, string? EdgeUrl);
+        bool Sbloccato, double VolumeVoce, double VolumeMusica, double VolumeSuoni);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -115,7 +111,6 @@ else
 
             var stato = await JS.InvokeAsync<StatoAudio>("lupusNarratore.avvia", riferimento);
             (volumeVoce, volumeMusica, volumeSuoni) = (stato.VolumeVoce, stato.VolumeMusica, stato.VolumeSuoni);
-            edgeUrl = stato.EdgeUrl;
             notteInviata = null;
             StateHasChanged();
         }
@@ -137,7 +132,7 @@ else
         ultimaInviata = battuta.Id;
         try
         {
-            await JS.InvokeVoidAsync("lupusNarratore.parla", battuta.Id, battuta.Testo);
+            await JS.InvokeVoidAsync("lupusNarratore.parla", battuta.Id, battuta.Testo, battuta.Pezzi);
         }
         catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
         {
@@ -180,10 +175,10 @@ else
     }
 
     [JSInvokable]
-    public void VociDisponibili(string[] nomi, string scelta)
+    public void VociDisponibili(string[] nomi, string scelta, string migliore)
     {
         voci = nomi;
-        voce = scelta;
+        voce = scelta.Length > 0 || Sintesi.Disponibile ? scelta : migliore;
         StateHasChanged();
     }
 
@@ -217,7 +212,11 @@ else
         await JS.InvokeVoidAsync("lupusNarratore.impostaVolumeSuoni", volumeSuoni);
     }
 
-    private async Task Prova() => await JS.InvokeVoidAsync("lupusNarratore.prova");
+    private async Task Prova()
+    {
+        const string testo = "Avvicinatevi al fuoco. La notte sta per scendere sul villaggio, e qualcuno, tra voi, non dorme.";
+        await JS.InvokeVoidAsync("lupusNarratore.prova", testo, Sintesi.Prepara(testo));
+    }
 
     private static string Numero(double valore) =>
         valore.ToString(System.Globalization.CultureInfo.InvariantCulture);

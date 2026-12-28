@@ -1,7 +1,7 @@
 namespace Lupus.Web.Services;
 
 /// <summary>Una frase che il dispositivo sul tavolo deve pronunciare.</summary>
-public sealed record Battuta(int Id, string Testo);
+public sealed record Battuta(int Id, string Testo, IReadOnlyList<Pezzo> Pezzi);
 
 /// <summary>
 /// Stato del Narratore AI di una stanza: cosa sta dicendo, chi ha chiamato e
@@ -28,11 +28,11 @@ public sealed class RegiaNarratore
 
     public bool StaParlando { get { lock (_sync) return _battuta != null && _battuta.Id > _ultimaConclusa; } }
 
-    public int NuovaBattuta(string testo)
+    public int NuovaBattuta(string testo, IReadOnlyList<Pezzo> pezzi)
     {
         lock (_sync)
         {
-            _battuta = new Battuta((_battuta?.Id ?? 0) + 1, testo);
+            _battuta = new Battuta((_battuta?.Id ?? 0) + 1, testo, pezzi);
             return _battuta.Id;
         }
     }
@@ -94,6 +94,9 @@ public sealed class RegiaNarratore
 
     /// <summary>L'attesa di un'azione si è fatta lunga: il tavolo può proseguire.</summary>
     public bool PuoProseguire { get; set; }
+
+    /// <summary>Scelto già nella lobby, così l'audio è pronto all'avvio.</summary>
+    public string Benvenuto { get; } = new Lupus.Core.VoceNarratore().Benvenuto();
 
     public bool Presentata { get; set; }
     public bool Terminata { get; set; }

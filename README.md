@@ -14,7 +14,7 @@ con un codice a 5 lettere.
 - I telefoni possono stare sulla **stessa Wi-Fi** del narratore oppure usare il **link
   pubblico** del tunnel: il gioco funziona anche in 4G.
 
-Nessun database, nessun account, nessun package NuGet esterno.
+Nessun database, nessun account, un solo package NuGet esterno (ONNX Runtime, per la voce del narratore).
 
 ## Avvio rapido
 
@@ -137,10 +137,11 @@ Poi avvia:
 ### Installazione su un altro PC
 
 La cartella `Lupus-Installazione` contiene tutto ciò che serve per portare il gioco su un
-PC **senza .NET**: il runtime è incluso (publish self-contained `win-x64`, ~106 MB).
+PC **senza .NET**: il runtime è incluso (publish self-contained `win-x64`), e c'è anche il modello della
+voce: in tutto circa 520 MB.
 
 ```powershell
-# rigenera l'icona, lancia i test del motore e ricrea Lupus-Installazione\app
+# rigenera l'icona, lancia i test del motore, scarica la voce se manca e ricrea Lupus-Installazione\app
 powershell -NoProfile -ExecutionPolicy Bypass -File .\crea-pacchetto.ps1
 ```
 
@@ -274,9 +275,11 @@ con gufi, ululati e campane lontane.
   li conosce.
 - **Comandi sul tavolo**: pausa, "Passate subito al voto", voto a voce per chi ha il telefono
   scarico e, dopo un minuto di attesa, "Prosegui senza aspettare".
-- **Voce**: preferisce una voce maschile naturale. Su Windows le voci naturali esistono solo in
-  Microsoft Edge e richiedono internet: per questo "Lupus in Tabula" si apre in Edge, e dagli altri
-  browser compare "Apri in Edge". In "Voce, musica e suoni" puoi cambiare voce e regolare i volumi.
+- **Voce**: è artificiale, maschile e profonda. La genera il PC che ospita il gioco, senza internet, e
+  si sente uguale con qualsiasi browser, anche se sul tavolo c'è un telefono. In "Voce, musica e suoni"
+  regoli i volumi o passi a una voce del browser. Il modello è
+  [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (licenza OpenRAIL-M): non sta in git,
+  lo scarica `scarica-voce.ps1` (400 MB). Se manca, si usa la voce del browser.
 - **Battute**: ogni momento ha più frasi, pescate a caso senza ripeterle finché non sono finite.
 - **Suoni del bosco**: arrivano a caso e non dipendono dalla partita. Un gufo che canta non è un indizio.
 - **Schermo**: su `localhost` o con il link `https` del tunnel resta acceso da solo. Se il tavolo usa un

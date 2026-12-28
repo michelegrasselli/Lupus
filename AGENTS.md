@@ -37,7 +37,7 @@ Stato attuale:
 - CSS puro in `Lupus.Web/wwwroot/app.css`.
 - JavaScript minimo in `Lupus.Web/wwwroot/js/lupus.js` per `localStorage`, download JSON,
   copia negli appunti e beep.
-- Nessun package NuGet esterno oltre a quelli del framework.
+- Unico package NuGet esterno: `Microsoft.ML.OnnxRuntime`, per la voce del Narratore AI.
 
 Il realtime usa i **circuiti Blazor Server** già esistenti: `StanzeService` è un singleton
 che tiene le stanze e i callback dei componenti; ogni transizione notifica tutti i circuiti
@@ -75,6 +75,9 @@ dotnet build Lupus.Web/Lupus.Web.csproj
 # Eseguibile distribuibile (include wwwroot e _framework)
 dotnet publish Lupus.Web/Lupus.Web.csproj -c Release
 # → Lupus.Web/bin/Release/net10.0/publish/Lupus.Web.exe
+
+# Modello della voce del narratore in Lupus.Web\voce (400 MB, fuori da git; una volta sola)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scarica-voce.ps1
 
 # Pacchetto di installazione per un altro PC (icona + test + publish self-contained)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\crea-pacchetto.ps1
@@ -134,6 +137,7 @@ Lupus.slnx
 ├── Lupus.Core.Tests/       # harness console con scenari di regole
 └── Lupus.Web/              # Blazor Server, UI italiana, stanze multiplayer
 
+scarica-voce.ps1            # modello della voce del Narratore AI in Lupus.Web\voce (ignorata da git)
 crea-pacchetto.ps1          # icona + test + publish self-contained in Lupus-Installazione\app
 Lupus-Installazione/        # installa (anche cloudflared), avvia [-Online], ferma, disinstalla; LEGGIMI.txt, lupus.ico
 ```
@@ -180,6 +184,7 @@ come ANSI e storpierebbe le lettere accentate.
 | `Services/StanzeService.cs` | Registro singleton: creazione (anche con indici dei posti AI), join, transizioni, azioni, voti, pareggi, `RiempiConAiAsync`, chat diurna, notifiche, pulizia 24h. |
 | `Services/GiocatoriAi.cs` | Cervello dei bot + `AiWorker`: legge la vista filtrata, sceglie bersagli, conferma i risultati, vota e gestisce la chat (commenti, domande, rifiuti, fiducia nelle informazioni umane) con attese casuali. |
 | `Services/NarratoreAi.cs` | Il regista: una conduzione per stanza (`Conduzione`) che percorre le fasi con le API dell'host, dice le battute, aspetta le azioni e simula quelle dei ruoli morti o senza azioni. |
+| `Services/VoceNeurale.cs` | La voce del Narratore AI: Supertonic 3 su CPU con ONNX Runtime. `Prepara(testo)` divide la battuta in pezzi e li genera in coda; il browser li prende da `/voce/{id}` (id casuali). |
 | `Services/RegiaNarratore.cs` | Stato della conduzione (`Stanza.Regia`, `null` con un narratore umano): battuta corrente, dispositivo che parla e suo battito, ruolo e votante chiamati, pausa, secondi del dibattito. |
 | `Services/StatoGiocatore.cs` | DTO e factory della vista giocatore: filtro privacy, azioni autorizzate, stato voto, info doppioni (`CopiaDaNome`, `CopiatoDaNomi`, `CompagniPasso`). |
 | `Services/CerchioPosti.cs` | Coordinate dei riquadri in cerchio (ellisse senza sovrapposizioni) per le tre larghezze della Home. |
@@ -190,7 +195,7 @@ come ANSI e storpierebbe le lettere accentate.
 | `Services/Testi.cs` | Etichette italiane di fasi, vittorie e classi CSS. |
 | `wwwroot/app.css` | Stile a fumetti con palette giorno/notte in variabili CSS, layout responsive, componenti narratore e telefono. |
 | `wwwroot/img/` | SVG originali: 18 ritratti dei ruoli, villaggio di giorno e di notte. |
-| `wwwroot/js/narratore.js` | Voce (`speechSynthesis` italiana) e musica del Narratore AI, composta con Web Audio in un anello di 96 secondi; suoni del bosco (gufi, ululati, campane) sintetizzati e lanciati a caso; wake lock dello schermo. Nessun file audio. |
+| `wwwroot/js/narratore.js` | Riproduzione della voce del server (con ripiego su `speechSynthesis`) e musica del Narratore AI, composta con Web Audio in un anello di 96 secondi; suoni del bosco (gufi, ululati, campane) sintetizzati e lanciati a caso; wake lock dello schermo. Nessun file audio. |
 | `wwwroot/js/lupus.js` | `lupusStorage.save/load/remove/download/copy/beep/scrollLog`. |
 
 > **Nota sul nome della pagina**: il componente si chiama `PartitaGioco`, non `Partita`, per evitare che la classe generata `Lupus.Web.Components.Pages.Partita` oscuri `Lupus.Core.Partita` nel codice generato. La route resta `/partita/{Codice}`.
@@ -352,9 +357,12 @@ esistente, autorizzazione, e `Partita.PassoCorrente?.Id == passoId`.
   ruolo. Non aggiungere varianti legate a morti, azioni riuscite o fase della partita.
 - **Suoni**: gufi, ululati e campane hanno tempi casuali decisi dal browser. Non legarli mai a un ruolo o
   a un'azione: diventerebbero un indizio. Solo giorno e notte (pubblici) cambiano la scena sonora.
-- **Scelta della voce**: prima le maschili, poi le naturali (Giuseppe, Diego). Su Windows le naturali ci sono solo
-  in Edge: `avvia.ps1` apre Edge e `linkEdge` lo propone dagli altri browser. Il tono va lasciato quasi
-  intatto: abbassarlo molto rende la voce metallica.
+- **Timbro**: scelto a orecchio dall'utente tra nove esempi (voce M5, `Profondita` 0.93, `Ritmo` 0.97,
+  `Calore` 3). Non cambiare quei valori senza farglielo riascoltare.
+- **Voce in anticipo**: una frase richiede circa metà della sua durata per essere generata, quindi `Prepara`
+  va chiamato appena il testo è noto. Per le chiamate della notte si guarda solo la composizione iniziale
+  (`PreparaSvegliaDopo`): se dipendesse da chi è vivo, un'esitazione della voce sarebbe un indizio.
+- **Ripiego**: senza modello, o se un pezzo fallisce, parla la sintesi del browser.
 - **Voce e tempo**: il server aspetta che il browser confermi ogni battuta. Il dispositivo manda un
   battito ogni 3 secondi: se tace per 10, o se il tavolo mette in pausa, la partita si ferma e
   riprende da lì. Parla un solo dispositivo alla volta.
@@ -619,8 +627,8 @@ azioni li chiude comunque il narratore.
 - I posti AI non sono salvati nell'export JSON e non vengono ricreati dall'import.
 - La chat degli AI usa template e parole chiave italiane: non capisce domande o
   informazioni fuori schema e non ha una memoria condivisa del branco.
-- Il Narratore AI usa frasi pronte, non un modello linguistico, e la qualità della voce dipende dalle
-  voci italiane installate sul dispositivo (Edge ha le più naturali).
+- Il Narratore AI usa frasi pronte, non un modello linguistico, e la fluidità della voce dipende dalla
+  capacità del PC che ospita: su macchine lente le frasi possono arrivare con qualche secondo di ritardo.
 - Lo stato "ruolo già rivelato" nella modale non è persistito.
 - Nessun test UI automatizzato.
 - Il rilevamento dell'IP LAN preferisce Wi-Fi/Ethernet reali e penalizza gli adattatori

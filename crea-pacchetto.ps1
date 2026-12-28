@@ -71,6 +71,9 @@ if ($SoloIcone) { return }
 & dotnet run --project (Join-Path $root 'Lupus.Core.Tests\Lupus.Core.Tests.csproj') -c Release
 if ($LASTEXITCODE -ne 0) { throw 'Test del motore falliti: pacchetto non aggiornato.' }
 
+# --- voce del narratore: si scarica solo se manca
+& (Join-Path $root 'scarica-voce.ps1')
+
 # --- publish self-contained: il PC di destinazione non ha bisogno di .NET
 # (lo script cancella e ricrea SOLO la cartella generata "app" del pacchetto)
 if (Test-Path $app) { Remove-Item -Recurse -Force $app }
@@ -78,5 +81,9 @@ if (Test-Path $app) { Remove-Item -Recurse -Force $app }
   -p:DebugType=None -p:GenerateDocumentationFile=false -o $app -nologo
 if ($LASTEXITCODE -ne 0) { throw 'Publish non riuscito.' }
 Copy-Item (Join-Path $pkg 'lupus.ico') $app
+# ONNX Runtime usa le librerie Visual C++, che su un PC nuovo possono mancare: si affiancano all'exe.
+foreach ($dll in 'msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+  Copy-Item (Join-Path $env:WINDIR "System32\$dll") $app
+}
 $mb = [Math]::Round(((Get-ChildItem -Recurse -File $app | Measure-Object Length -Sum).Sum / 1MB), 0)
 Write-Host "Pacchetto aggiornato in: $pkg  (app: $mb MB)"

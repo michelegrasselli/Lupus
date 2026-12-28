@@ -83,3 +83,6 @@ yarn-error.log*
 
 # --- Pacchetto di installazione (generato da crea-pacchetto.ps1) ---
 Lupus-Installazione/app/
+
+# --- Modello della voce del narratore (scaricato da scarica-voce.ps1) ---
+Lupus.Web/voce/

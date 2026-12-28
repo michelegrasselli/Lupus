@@ -1,5 +1,6 @@
 // Voce e musica del Narratore AI. Gira solo sul dispositivo messo sul tavolo.
-// La voce è la sintesi vocale del browser; musica e suoni del bosco nascono
+// La voce arriva già pronta dal server, frase per frase; se manca si ripiega
+// sulla sintesi vocale del browser. Musica e suoni del bosco nascono
 // qui, nota per nota: la musica è un anello che si ripete senza stacchi, i
 // suoni arrivano a caso, ogni volta un po' diversi.
 window.lupusNarratore = (function () {
@@ -7,7 +8,7 @@ window.lupusNarratore = (function () {
 
     const CHIAVE = 'lupus.narratore.v1';
     const impostazioni = Object.assign(
-        { voce: '', volumeVoce: 1, volumeMusica: 0.35, volumeSuoni: 0.6 },
+        { voceBrowser: '', volumeVoce: 1, volumeMusica: 0.35, volumeSuoni: 0.6 },
         leggi());
 
     let ponte = null;           // riferimento al componente Blazor
@@ -27,6 +28,8 @@ window.lupusNarratore = (function () {
     let blocco = null;          // wake lock dello schermo
     let corrente = 0;
     let conclusa = 0;
+    let turnoVoce = 0;          // cambia quando la voce va zittita
+    let voceInCorso = null;     // la frase del server che sta suonando
     let frasi = [];             // tenute vive: Chrome altrimenti perde onend
 
     function leggi() {
@@ -52,8 +55,7 @@ window.lupusNarratore = (function () {
         // il browser lascia partire l'audio senza chiederne un altro.
         if (navigator.userActivation && navigator.userActivation.hasBeenActive) sblocca();
         comunicaVoci();
-        return { sbloccato: false, volumeVoce: impostazioni.volumeVoce, volumeMusica: impostazioni.volumeMusica, volumeSuoni: impostazioni.volumeSuoni,
-            edgeUrl: linkEdge() };
+        return { sbloccato: false, volumeVoce: impostazioni.volumeVoce, volumeMusica: impostazioni.volumeMusica, volumeSuoni: impostazioni.volumeSuoni };
     }
 
     function ferma() {
@@ -62,7 +64,7 @@ window.lupusNarratore = (function () {
         clearTimeout(suoniTimer);
         document.removeEventListener('click', gesto, true);
         document.removeEventListener('visibilitychange', tieniAcceso);
-        if (window.speechSynthesis) speechSynthesis.cancel();
+        zittisci();
         frasi = [];
         if (blocco) { blocco.release().catch(function () { }); blocco = null; }
         if (ctx) { ctx.close().catch(function () { }); ctx = null; }
@@ -78,7 +80,7 @@ window.lupusNarratore = (function () {
             const mia = await mio.invokeMethodAsync('Battito', corrente, conclusa, prendi === true);
             if (ponte !== mio) return;
             voceMia = mia;
-            if (!mia && window.speechSynthesis) speechSynthesis.cancel();
+            if (!mia) zittisci();
             regolaMusica(1.5);
         } catch (e) {
             // Connessione caduta: il server ferma la partita e la riprende al ritorno.
@@ -154,16 +156,10 @@ window.lupusNarratore = (function () {
         return p;
     }
 
-    // Su Windows le voci naturali esistono solo in Edge: dagli altri browser si
-    // offre di riaprire lì questa stessa pagina.
-    function linkEdge() {
-        return /Windows/.test(navigator.userAgent) && !/Edg\//.test(navigator.userAgent)
-            ? 'microsoft-edge:' + location.href : null;
-    }
 
     function voceScelta() {
         const voci = vociItaliane();
-        return voci.find(function (v) { return v.name === impostazioni.voce; }) || voci[0] || null;
+        return voci.find(function (v) { return v.name === impostazioni.voceBrowser; }) || voci[0] || null;
     }
 
     function comunicaVoci() {
@@ -171,19 +167,77 @@ window.lupusNarratore = (function () {
         const scelta = voceScelta();
         ponte.invokeMethodAsync('VociDisponibili',
             vociItaliane().map(function (v) { return v.name; }),
+            impostazioni.voceBrowser && scelta ? scelta.name : '',
             scelta ? scelta.name : '').catch(function () { });
     }
 
-    function parla(id, testo) {
+    function zittisci() {
+        turnoVoce++;
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        if (voceInCorso) { try { voceInCorso.stop(); } catch (e) { /* già finita */ } }
+    }
+
+    function parla(id, testo, pezzi) {
         if (id <= corrente) return;
         corrente = id;
-        pronuncia(testo).then(function () {
+        pronuncia(testo, pezzi).then(function (finita) {
+            if (!finita) return;
             conclusa = Math.max(conclusa, id);
             battito();
         });
     }
 
-    async function pronuncia(testo) {
+    async function pronuncia(testo, pezzi) {
+        zittisci();
+        const mio = turnoVoce;
+        attenua(true);
+        if (ctx && pezzi && pezzi.length && !impostazioni.voceBrowser) {
+            // Si chiedono tutte insieme: mentre suona la prima arrivano le altre.
+            const audio = pezzi.map(function (p) { return scarica(p.id); });
+            for (let i = 0; i < pezzi.length && mio === turnoVoce; i++) {
+                const suono = await audio[i];
+                if (mio !== turnoVoce) break;
+                if (suono) await suonaVoce(suono); else await conBrowser(pezzi[i].testo, mio);
+                await pausa(250 + Math.random() * 300);
+            }
+        } else {
+            await conBrowser(testo, mio);
+        }
+        if (mio !== turnoVoce) return false;
+        attenua(false);
+        return true;
+    }
+
+    async function scarica(id) {
+        try {
+            const r = await fetch('voce/' + id);
+            return r.ok ? await ctx.decodeAudioData(await r.arrayBuffer()) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function suonaVoce(suono) {
+        return new Promise(function (fatto) {
+            const s = ctx.createBufferSource();
+            const g = ctx.createGain();
+            s.buffer = suono;
+            g.gain.value = impostazioni.volumeVoce;
+            s.connect(g).connect(ctx.destination);
+            // Se il browser dimentica di avvisare che ha finito, si va avanti.
+            const guardia = setTimeout(chiudi, suono.duration * 1000 + 3000);
+            function chiudi() {
+                clearTimeout(guardia);
+                if (voceInCorso === s) voceInCorso = null;
+                fatto();
+            }
+            s.onended = chiudi;
+            voceInCorso = s;
+            s.start();
+        });
+    }
+
+    async function conBrowser(testo, mio) {
         // Alcune voci si interrompono dopo 15 secondi, quindi si spezza; ma le
         // frasi vicine restano insieme, perché l'intonazione scorra.
         const pezzi = [];
@@ -192,9 +246,8 @@ window.lupusNarratore = (function () {
             if (ultimo >= 0 && pezzi[ultimo].length + f.length <= 130) pezzi[ultimo] += f;
             else pezzi.push(f);
         });
-        if (window.speechSynthesis && speechSynthesis.speaking) speechSynthesis.cancel();
-        attenua(true);
         for (const pezzo of pezzi) {
+            if (mio !== turnoVoce) return;
             const frase = pezzo.trim();
             if (!frase) continue;
             const voce = voceScelta();
@@ -207,7 +260,6 @@ window.lupusNarratore = (function () {
             }
             await pausa(250 + Math.random() * 350);
         }
-        attenua(false);
     }
 
     function pronunciaFrase(testo, voce) {
@@ -744,8 +796,8 @@ window.lupusNarratore = (function () {
         ferma: ferma,
         parla: parla,
         scena: scena,
-        prova: function () { return pronuncia('Avvicinatevi al fuoco. La notte sta per scendere sul villaggio, e qualcuno, tra voi, non dorme.'); },
-        impostaVoce: function (nome) { impostazioni.voce = nome; salva(); },
+        prova: pronuncia,
+        impostaVoce: function (nome) { impostazioni.voceBrowser = nome; salva(); },
         impostaVolumeVoce: function (v) { impostazioni.volumeVoce = v; salva(); },
         impostaVolumeMusica: function (v) { impostazioni.volumeMusica = v; salva(); regolaMusica(); },
         impostaVolumeSuoni: function (v) { impostazioni.volumeSuoni = v; salva(); regolaMusica(); },

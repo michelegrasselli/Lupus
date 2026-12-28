@@ -4,6 +4,15 @@
     <ProjectReference Include="..\Lupus.Core\Lupus.Core.csproj" />
   </ItemGroup>
 
+  <!-- La voce del Narratore AI gira sul PC con ONNX Runtime. Il modello (400 MB)
+       si scarica con scarica-voce.ps1 e finisce solo nel pacchetto pubblicato. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />
+    <Content Remove="voce/**" />
+    <None Remove="voce/**" />
+    <None Include="voce/**" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

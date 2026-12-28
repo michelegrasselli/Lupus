@@ -37,6 +37,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddSingleton<StanzeService>();
 builder.Services.AddSingleton<GiocatoriAi>();
 builder.Services.AddHostedService<AiWorker>();
+builder.Services.AddSingleton<VoceNeurale>();
 builder.Services.AddHostedService<NarratoreAi>();
 builder.Services.AddSingleton<ReteHelper>();
 builder.Services.AddScoped<LinkAccesso>();
@@ -58,6 +59,10 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseAntiforgery();
+
+// L'audio delle battute del Narratore AI: aspetta che la frase sia pronta.
+app.MapGet("/voce/{id}", async (string id, VoceNeurale voce) =>
+    await voce.AudioAsync(id) is { } audio ? Results.Bytes(audio, "audio/wav") : Results.NotFound());
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

@@ -7,7 +7,8 @@ browser, i giocatori entrano dal telefono.
 Copia TUTTA questa cartella (Lupus-Installazione) sul PC host, ad esempio
 con una chiavetta USB. Non serve installare .NET: è già incluso.
 Requisiti: Windows 10/11 a 64 bit, un browser (Edge va benissimo) e, per
-giocare da reti diverse, una connessione a internet.
+giocare da reti diverse, una connessione a internet. Servono circa 600 MB
+liberi su disco (la voce del narratore da sola ne occupa 400).
 
 
 1) INSTALLARE
@@ -68,8 +69,8 @@ giocare da reti diverse, una connessione a internet.
    - Lo schermo non mostra ruoli: può guardarlo chiunque.
    - Il narratore sveglia i ruoli, aspetta le scelte dai telefoni, apre il
      dibattito (5 minuti, modificabili nella lobby) e poi il voto.
-   - Il gioco si apre in Microsoft Edge, che ha le voci italiane più
-     naturali (serve internet). Con un altro browser premi "Apri in Edge".
+   - La voce è artificiale e la genera questo PC: non serve internet e va
+     bene qualsiasi browser.
    - Voce e volumi si regolano in "Voce, musica e suoni".
    - Gufi, ululati e campane arrivano a caso: non sono indizi.
    - Sul tavolo puoi usare anche un telefono o un tablet: apri lì il gioco
