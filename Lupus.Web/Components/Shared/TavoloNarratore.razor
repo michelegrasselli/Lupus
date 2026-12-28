@@ -1,0 +1,199 @@
+@* Lo schermo in mezzo al tavolo quando narra l'AI. Lo vedono tutti: qui passano solo informazioni pubbliche, mai ruoli, passi della notte o diario. *@
+@implements IDisposable
+@inject StanzeService Stanze
+@inject ArchivioPartita Archivio
+@inject IJSRuntime JS
+
+@{
+    var p = Stanza.Partita;
+}
+
+@if (Regia.InPausa)
+{
+    <div class="alert alert-info"><span>Partita in pausa.</span></div>
+}
+
+<section class="card tavolo-card" aria-live="polite">
+    <p class="eyebrow">Turno @p.Turno · @Testi.FaseBreve(p.Fase)</p>
+    <p class="tavolo-battuta">@(Regia.Battuta?.Testo ?? "Il narratore si schiarisce la voce…")</p>
+
+    @if (Regia.SecondiDibattito is { } secondi)
+    {
+        <div class="tavolo-tempo" role="timer">@($"{secondi / 60}:{secondi % 60:00}")</div>
+        <button type="button" class="btn btn-primary" @onclick="Regia.RichiediSalto">Passate subito al voto</button>
+    }
+
+    @if (p.Fase == FasePartita.Notte && Regia.PuoProseguire)
+    {
+        <div class="tavolo-attesa">
+            <p class="muted small">
+                Un telefono è spento o bloccato? Il narratore può proseguire: per chi non risponde sceglie il caso.
+            </p>
+            <button type="button" class="btn btn-ghost" @onclick="Regia.RichiediSalto">Prosegui senza aspettare</button>
+        </div>
+    }
+</section>
+
+@if (Stanze.VotoLive(Stanza) is { } voto)
+{
+    <section class="card">
+        <VotoLive Voto="voto" />
+
+        @if (Regia.VotanteChiamatoId is { } votanteId)
+        {
+            var scelta = votoPerConto is { } v && v.VotanteId == votanteId ? v.BersaglioId : null;
+
+            <details class="force-vote" @key="votanteId">
+                <summary>Vota a voce al posto di @p.NomeDi(votanteId)</summary>
+                <p class="muted small">Solo se il suo telefono non funziona: il voto è pubblico, registratelo insieme.</p>
+                <PlayerTargetPicker Giocatori="CandidatiPubblici(votanteId)"
+                                    SelezionatoId="@scelta"
+                                    OnSeleziona="@(id => votoPerConto = (votanteId, id))" />
+                <button type="button" class="btn btn-ghost" disabled="@(scelta == null)"
+                        @onclick="() => VotaAlPostoDi(votanteId, scelta!)">
+                    Registra il voto
+                </button>
+            </details>
+        }
+    </section>
+}
+
+@if (p.Fase == FasePartita.Giorno && Stanze.HaAiVivi(Stanza))
+{
+    <section class="card">
+        <h3 class="section-title">La piazza del villaggio</h3>
+        <ChatLog Messaggi="Stanze.ChatPubblica(Stanza)" />
+    </section>
+}
+
+@if (p.Fase == FasePartita.Finita && Regia.Terminata)
+{
+    <section class="winner-panel @Testi.ClasseVittoria(p.Esito)">
+        <div class="winner-icon">@Testi.IconaVittoria(p.Esito)</div>
+        <p class="eyebrow">Partita conclusa</p>
+        <h2>@Testi.TitoloVittoria(p.Esito)</h2>
+        <p>@Testi.SottotitoloVittoria(p.Esito)</p>
+    </section>
+}
+
+<section class="card">
+    <div class="card-head compact">
+        <h2>Il villaggio</h2>
+        <span class="muted">@p.TotaleVivi vivi / @p.Giocatori.Count</span>
+    </div>
+    <div class="final-grid">
+        @foreach (var g in p.Giocatori)
+        {
+            <div class="final-player @(g.Vivo ? "" : "dead")" @key="g.Id">
+                <span class="avatar">@g.Iniziali</span>
+                <div class="final-player-body">
+                    <span class="final-player-name">@g.Nome @(g.Vivo ? "" : "✝")</span>
+                    @if (p.Fase == FasePartita.Finita && Regia.Terminata)
+                    {
+                        <ChipRuolo Giocatore="g" />
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(errore))
+{
+    <div class="alert alert-error"><span>@errore</span></div>
+}
+
+<div class="tavolo-comandi">
+    @if (!Regia.Terminata)
+    {
+        <button type="button" class="btn btn-ghost btn-sm" @onclick="CambiaPausa">
+            @(Regia.InPausa ? "▶ Riprendi" : "⏸ Pausa")
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" @onclick="RiprendiControllo">Torna al narratore umano</button>
+    }
+    <button type="button" class="btn btn-ghost btn-sm" @onclick="OnChiudi">Chiudi la stanza</button>
+</div>
+
+@if (!Regia.Terminata)
+{
+    <details class="force-vote">
+        <summary>Un giocatore ha perso il posto?</summary>
+        <p class="muted small">Libera il suo posto: potrà rientrare con il codice @Stanza.Codice, anche da un altro telefono.</p>
+        <div class="tavolo-comandi">
+            @foreach (var posto in Stanze.PostiPubblici(Stanza).Where(x => x is { Occupato: true, Ai: false }))
+            {
+                <button type="button" class="btn btn-ghost btn-sm" @onclick="() => Libera(posto)">Libera @posto.Nome</button>
+            }
+        </div>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public Stanza Stanza { get; set; } = default!;
+    [Parameter, EditorRequired] public RegiaNarratore Regia { get; set; } = default!;
+    [Parameter, EditorRequired] public string HostToken { get; set; } = "";
+    [Parameter] public EventCallback OnChiudi { get; set; }
+
+    private readonly CancellationTokenSource chiusura = new();
+    private (string VotanteId, string BersaglioId)? votoPerConto;
+    private string? errore;
+
+    protected override void OnInitialized() => _ = AggiornaTempoAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Dalla lobby si arriva con la pagina scorsa in basso: la battuta sta in cima.
+        if (firstRender) await JS.InvokeVoidAsync("scrollTo", 0, 0);
+    }
+
+    /// <summary>Il conto alla rovescia del dibattito cambia senza notifiche.</summary>
+    private async Task AggiornaTempoAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(500));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(chiusura.Token))
+            {
+                if (Regia.SecondiDibattito != null)
+                    await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Pagina chiusa.
+        }
+    }
+
+    private List<GiocatorePubblico> CandidatiPubblici(string votanteId) =>
+        StatoGiocatoreFactory.CandidatiVoto(Stanza.Partita, Stanza.Partita.Fase, votanteId)
+            .Select(g => new GiocatorePubblico(g.Id, g.Nome, g.Iniziali, g.Vivo, false, false, null, null))
+            .ToList();
+
+    private async Task VotaAlPostoDi(string votanteId, string bersaglioId)
+    {
+        votoPerConto = null;
+        errore = (await Stanze.RegistraVotoNarratoreAsync(Stanza, HostToken, votanteId, bersaglioId)).Errore;
+    }
+
+    private void CambiaPausa() => Regia.InPausa = !Regia.InPausa;
+
+    private async Task RiprendiControllo()
+    {
+        var conferma = await Archivio.ConfermaAsync(
+            "Il pannello del narratore umano mostra i ruoli di tutti: chi lo guarda non può più giocare. Continuare?");
+        if (conferma)
+            errore = (await Stanze.ImpostaNarratoreAiAsync(Stanza, HostToken, false)).Errore;
+    }
+
+    private async Task Libera(PostoStanza posto)
+    {
+        if (await Archivio.ConfermaAsync($"Liberare il posto di {posto.Nome}? Il suo telefono verrà scollegato."))
+            errore = (await Stanze.LiberaPostoAsync(Stanza, HostToken, posto.GiocatoreId)).Errore;
+    }
+
+    public void Dispose()
+    {
+        chiusura.Cancel();
+        chiusura.Dispose();
+    }
+}

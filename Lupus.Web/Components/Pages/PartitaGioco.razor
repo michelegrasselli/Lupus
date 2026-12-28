@@ -49,12 +49,17 @@ else
 {
     var p = stanza.Partita;
 
+    // Con il Narratore AI questo schermo sta in mezzo al tavolo e chi lo ha
+    // aperto gioca come gli altri: niente ruoli, passi, diario o export.
+    var regia = stanza.Regia;
+    var narraAi = regia != null;
+
     <div class="game-page">
         <header class="game-header">
             <div class="game-brand">
                 <span class="brand-mark"><IconaRuolo Ruolo="Ruolo.Lupo" /></span>
                 <div>
-                    <p class="eyebrow">Stanza @stanza.Codice · Narratore</p>
+                    <p class="eyebrow">Stanza @stanza.Codice · @(narraAi ? "Narratore AI" : "Narratore")</p>
                     <h1>@TitoloFase</h1>
                     <p class="muted small">@SottotitoloFase</p>
                 </div>
@@ -62,17 +67,27 @@ else
 
             <div class="game-meta">
                 <span class="pill">Turno @p.Turno</span>
-                <span class="pill good">@p.AltriViviCount buoni</span>
-                <span class="pill evil">@p.LupiViviCount lupi</span>
+                @if (!narraAi)
+                {
+                    <span class="pill good">@p.AltriViviCount buoni</span>
+                    <span class="pill evil">@p.LupiViviCount lupi</span>
+                }
                 <span class="pill">@p.TotaleVivi vivi</span>
             </div>
 
             <div class="game-actions">
-                <button type="button" class="btn btn-ghost btn-sm" @onclick="ApriModaleRuoli">Rivela ruoli</button>
-                <button type="button" class="btn btn-ghost btn-sm" @onclick="ToggleMostraRuoli">
-                    @(mostraRuoli ? "Nascondi ruoli" : "Mostra ruoli")
-                </button>
-                <button type="button" class="btn btn-ghost btn-sm" @onclick="Esporta">Esporta</button>
+                @if (!narraAi)
+                {
+                    <button type="button" class="btn btn-ghost btn-sm" @onclick="ApriModaleRuoli">Rivela ruoli</button>
+                    <button type="button" class="btn btn-ghost btn-sm" @onclick="ToggleMostraRuoli">
+                        @(mostraRuoli ? "Nascondi ruoli" : "Mostra ruoli")
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" @onclick="Esporta">Esporta</button>
+                    @if (stanza.Avviata && p.Fase != FasePartita.Finita)
+                    {
+                        <button type="button" class="btn btn-ghost btn-sm" @onclick="() => ImpostaNarratoreAi(true)">🎙️ Narratore AI</button>
+                    }
+                }
                 <button type="button" class="btn btn-ghost btn-sm" @onclick="ChiudiStanza">Chiudi</button>
             </div>
         </header>
@@ -102,9 +117,18 @@ else
             </div>
         }
 
-        <div class="game-grid">
+        <div class="game-grid @(narraAi ? "tavolo" : "")">
             <main class="game-main">
-                @if (!stanza.Avviata)
+                @if (regia != null)
+                {
+                    <AudioNarratore Regia="regia" OnCambiata="OnStanzaAggiornata" />
+                }
+
+                @if (regia != null && stanza.Avviata)
+                {
+                    <TavoloNarratore Stanza="stanza" Regia="regia" HostToken="@(hostToken ?? "")" OnChiudi="ChiudiStanza" />
+                }
+                else if (!stanza.Avviata)
                 {
                     <div class="card lobby-card">
                         <div class="stage-head">
@@ -193,18 +217,52 @@ else
                             </p>
                         }
 
+                        <div class="narratore-ai-box">
+                            <label class="toggle">
+                                <input type="checkbox" checked="@narraAi" @onchange="OnNarratoreAiChanged" />
+                                <span><strong>🎙️ Narratore AI</strong></span>
+                            </label>
+                            <p class="muted small">
+                                La voce del dispositivo conduce tutta la partita: potete giocare tutti.
+                                Attivandolo i ruoli vengono rimescolati e nascosti da questo schermo.
+                            </p>
+                            @if (narraAi)
+                            {
+                                <label class="durata-dibattito">
+                                    <span>Durata del dibattito</span>
+                                    <select value="@p.TimerSecondi" @onchange="OnDurataDibattitoChanged">
+                                        @foreach (var minuti in DurateDibattito.Append(p.TimerSecondi).Distinct().Order())
+                                        {
+                                            <option value="@minuti">@(minuti % 60 == 0 ? $"{minuti / 60} min" : $"{minuti} s")</option>
+                                        }
+                                    </select>
+                                </label>
+                            }
+                        </div>
+
                         <div class="stage-actions">
                             <button type="button" class="btn btn-primary" @onclick="AvviaStanza">
                                 Avvia la partita
                             </button>
-                            <button type="button" class="btn btn-ghost" @onclick="ApriModaleRuoli">
-                                Controlla i ruoli
-                            </button>
+                            @if (!narraAi)
+                            {
+                                <button type="button" class="btn btn-ghost" @onclick="ApriModaleRuoli">
+                                    Controlla i ruoli
+                                </button>
+                            }
                         </div>
 
                         <p class="micro">
-                            Puoi avviare anche se manca qualcuno: potrà entrare dopo.
-                            I ruoli restano nascosti sui telefoni finché non avvii.
+                            @if (narraAi)
+                            {
+                                <text>Servono tutti i posti occupati. Dopo l'avvio lascia questo dispositivo sbloccato
+                                in mezzo al tavolo, con il volume alto: al resto pensa il narratore.</text>
+                            }
+                            else
+                            {
+                                <text>Puoi avviare anche se manca qualcuno: potrà entrare dopo.
+                                I ruoli restano nascosti sui telefoni finché non avvii.</text>
+                            }
                         </p>
                     </div>
                 }
@@ -704,6 +762,8 @@ else
                 }
             </main>
 
+            @if (!narraAi)
+            {
             <aside class="game-aside">
                 @if (stanza.Avviata)
                 {
@@ -832,10 +892,11 @@ else
                     </div>
                 </div>
             </aside>
+            }
         </div>
     </div>
 
-    @if (mostraModaleRuolo)
+    @if (mostraModaleRuolo && !narraAi)
     {
         <div class="modal-backdrop" @onclick="ChiudiModale">
             <div class="modal" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-label="Rivelazione ruoli">
@@ -907,6 +968,8 @@ else
         ("morti", "Morti")
     };
 
+    private static readonly int[] DurateDibattito = { 120, 180, 300, 480, 600 };
+
     [Parameter] public string Codice { get; set; } = "";
     [SupplyParameterFromQuery(Name = "h")] public string? HostTokenQuery { get; set; }
 
@@ -977,6 +1040,8 @@ else
                 FasePartita.Voto => "Votazione",
                 FasePartita.Ballottaggio => "Ballottaggio",
                 FasePartita.Esecuzione => "Fine del turno",
+                // Il Narratore AI annuncia il vincitore a voce: prima di allora niente anticipazioni.
+                FasePartita.Finita when stanza?.Regia is { Terminata: false } => "Fine della partita",
                 FasePartita.Finita => Testi.TitoloVittoria(P.Esito),
                 _ => "Partita"
             };
@@ -989,6 +1054,7 @@ else
         {
             if (P == null) return "";
             if (stanza?.Avviata == false) return "Aspetta i telefoni, poi avvia la partita.";
+            if (stanza?.Regia != null) return "Conduce la voce del dispositivo: ascoltate.";
             return P.Fase switch
             {
                 FasePartita.NotteIntro => "Rivela i ruoli, poi chiama il villaggio a dormire.",
@@ -1369,7 +1435,7 @@ else
     {
         await EseguiHost(
             () => Stanze.AvviaAsync(stanza!, hostToken!),
-            "Partita avviata: i telefoni mostrano i ruoli.");
+            stanza!.Regia == null ? "Partita avviata: i telefoni mostrano i ruoli." : null);
     }
 
     private async Task IniziaNotte()
@@ -1457,6 +1523,22 @@ else
         await EseguiHost(
             () => Stanze.ConfermaRisultatoNarratoreAsync(stanza!, hostToken!, passo.Id),
             "Risultato confermato.");
+    }
+
+    private Task OnNarratoreAiChanged(ChangeEventArgs e) => ImpostaNarratoreAi(LeggiBool(e.Value));
+
+    private async Task ImpostaNarratoreAi(bool attivo)
+    {
+        ChiudiModale();
+        selezionatoId = null;
+        avviso = null;
+        await EseguiHost(() => Stanze.ImpostaNarratoreAiAsync(stanza!, hostToken!, attivo));
+    }
+
+    private async Task OnDurataDibattitoChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var secondi))
+            await AggiornaDurataTimer(secondi);
     }
 
     private async Task LiberaPosto(string giocatoreId)

@@ -298,7 +298,7 @@ public static class StatoGiocatoreFactory
                     passo.Saltato,
                     passo.SenzaAzione ? null : passo.Risultato,
                     opzioni,
-                    !passo.Completato && corrente?.Id == passo.Id,
+                    !passo.Completato && corrente?.Id == passo.Id && stanza.RuoloChiamato(passo),
                     passo.Potere,
                     compagniPasso,
                     passo.SenzaAzione,
@@ -460,7 +460,8 @@ public static class StatoGiocatoreFactory
         {
             Aperto = aperto,
             Chiuso = chiuso,
-            PuoVotare = giocatore is { Vivo: true } && correnteId == giocatore.Id,
+            PuoVotare = giocatore is { Vivo: true } && correnteId == giocatore.Id
+                        && stanza.VotanteChiamato(giocatore.Id),
             HaVotato = haVotato,
             MioVotoNome = mioVoto,
             Votanti = voti.Count,

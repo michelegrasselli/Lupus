@@ -17,6 +17,9 @@ Stato attuale:
   giocatore e decide quando rivelare i ruoli dei morti.
 - **Giocatori dal telefono**: ruolo privato, azioni notturne, voto
   del rogo e ballottaggio a giro, uno alla volta, con voti visibili a tutti in diretta.
+- **Narratore AI** (facoltativo): un flag in Home e in lobby affida la conduzione al server. Il
+  dispositivo resta sul tavolo, parla dagli altoparlanti con una musica di sottofondo, sveglia
+  i ruoli uno alla volta, aspetta le azioni, tiene il dibattito (5 minuti) e apre il voto.
 - **Giocatori AI**: posti affidati al server che giocano come persone (azioni notturne,
   conferme, voto, ballottaggio) usando solo la vista filtrata del proprio ruolo.
 - **Chat diurna "La piazza"**: se c'è almeno un AI vivo, durante il giorno gli AI commentano
@@ -40,7 +43,8 @@ Il realtime usa i **circuiti Blazor Server** già esistenti: `StanzeService` è 
 che tiene le stanze e i callback dei componenti; ogni transizione notifica tutti i circuiti
 iscritti alla stanza. Non c'è un secondo hub SignalR né un client JS separato. I giocatori
 AI girano in un `BackgroundService` (`AiWorker`) che ogni secondo chiama
-`GiocatoriAi.TickAsync`: non dipendono da un browser aperto.
+`GiocatoriAi.TickAsync`: non dipendono da un browser aperto. Anche il Narratore AI
+(`NarratoreAi`) è un `BackgroundService`, ma ha bisogno di un dispositivo che parli.
 
 ## 3. Comandi
 
@@ -50,7 +54,7 @@ Esegui dalla root `C:\Users\miche\Desktop\PROGETTI_AI\Lupus`.
 # Build dell'intera soluzione
 dotnet build Lupus.slnx
 
-# Test del motore (harness console, 33 scenari)
+# Test del motore (harness console, 36 scenari)
 dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
 
 # Avvio web (profilo HTTP, senza certificati)
@@ -148,6 +152,7 @@ come ANSI e storpierebbe le lettere accentate.
 | `MotoreLupus.cs` | Tutte le transizioni di stato e le regole notturne/di voto. Unica fonte di verità. |
 | `CreazionePartita.cs` | Validazione configurazione, creazione giocatori, assegnazione casuale dei ruoli (o esplicita da una mappa nome→ruolo). |
 | `GiroVoto.cs` | Ordine del voto: vivo di partenza e verso casuali, poi in cerchio secondo `Partita.Giocatori` saltando i morti. |
+| `VoceNarratore.cs` | Frasi e tempi del Narratore AI. Di notte dipendono **solo dal ruolo chiamato**; di giorno solo da informazioni pubbliche. |
 | `Preset.cs` | 5 preset storici (Rapida 6, Classica 8, Villaggio 10, Caos 14, Completa 18): restano come API del motore, ma la Home non li usa più. |
 | `Serializzazione.cs` | JSON con enum come stringhe, wrapper `SalvataggioPartita`, deserializzazione tollerante. |
 
@@ -168,10 +173,14 @@ come ANSI e storpierebbe le lettere accentate.
 | `Components/Shared/ChipRuolo.razor` | Ruolo di un giocatore **solo per il narratore**, con l'origine ("Copione diventato Lupo", da `Testi.RuoloConOrigine`). |
 | `Components/Shared/IconaRuolo.razor` | Ritratto SVG del ruolo (`wwwroot/img/ruoli/<ruolo>.svg`). |
 | `Components/Shared/Scena.razor` | Sfondo illustrato del villaggio; `DiNotte` attiva la palette notturna. |
+| `Components/Shared/TavoloNarratore.razor` | Schermo del tavolo con il Narratore AI: **solo informazioni pubbliche** (battuta, conto alla rovescia, voto live, vivi e morti), pausa e comandi di emergenza. |
+| `Components/Shared/AudioNarratore.razor` | Collega il dispositivo alla regia: sblocco dell'audio, battito, invio delle battute a `narratore.js`, scelta della voce e volumi. |
 | `Components/Shared/TimerCountdown.razor` | Timer con preset, pausa/reset, beep a fine tempo, callback durata. |
 | `Services/Stanza.cs` | Stato stanza: posti/token, `Posto.IsAi`, `MemorieAi`, chat della piazza (`MessaggioChat`), `Avviata`, voti, esiti, flag di rivelazione, quaderni privati. |
 | `Services/StanzeService.cs` | Registro singleton: creazione (anche con indici dei posti AI), join, transizioni, azioni, voti, pareggi, `RiempiConAiAsync`, chat diurna, notifiche, pulizia 24h. |
 | `Services/GiocatoriAi.cs` | Cervello dei bot + `AiWorker`: legge la vista filtrata, sceglie bersagli, conferma i risultati, vota e gestisce la chat (commenti, domande, rifiuti, fiducia nelle informazioni umane) con attese casuali. |
+| `Services/NarratoreAi.cs` | Il regista: una conduzione per stanza (`Conduzione`) che percorre le fasi con le API dell'host, dice le battute, aspetta le azioni e simula quelle dei ruoli morti o senza azioni. |
+| `Services/RegiaNarratore.cs` | Stato della conduzione (`Stanza.Regia`, `null` con un narratore umano): battuta corrente, dispositivo che parla e suo battito, ruolo e votante chiamati, pausa, secondi del dibattito. |
 | `Services/StatoGiocatore.cs` | DTO e factory della vista giocatore: filtro privacy, azioni autorizzate, stato voto, info doppioni (`CopiaDaNome`, `CopiatoDaNomi`, `CompagniPasso`). |
 | `Services/CerchioPosti.cs` | Coordinate dei riquadri in cerchio (ellisse senza sovrapposizioni) per le tre larghezze della Home. |
 | `Services/ReteHelper.cs` | Rileva l'IPv4 LAN e costruisce gli URL `http://<ip>:5092/entra/<codice>` (fallback di rete locale). |
@@ -181,6 +190,7 @@ come ANSI e storpierebbe le lettere accentate.
 | `Services/Testi.cs` | Etichette italiane di fasi, vittorie e classi CSS. |
 | `wwwroot/app.css` | Stile a fumetti con palette giorno/notte in variabili CSS, layout responsive, componenti narratore e telefono. |
 | `wwwroot/img/` | SVG originali: 18 ritratti dei ruoli, villaggio di giorno e di notte. |
+| `wwwroot/js/narratore.js` | Voce (`speechSynthesis` italiana) e musica del Narratore AI, composta con Web Audio in un anello di 96 secondi; wake lock dello schermo. Nessun file audio. |
 | `wwwroot/js/lupus.js` | `lupusStorage.save/load/remove/download/copy/beep/scrollLog`. |
 
 > **Nota sul nome della pagina**: il componente si chiama `PartitaGioco`, non `Partita`, per evitare che la classe generata `Lupus.Web.Components.Pages.Partita` oscuri `Lupus.Core.Partita` nel codice generato. La route resta `/partita/{Codice}`.
@@ -318,6 +328,34 @@ esistente, autorizzazione, e `Partita.PassoCorrente?.Id == passoId`.
 - `sceltaManuale` resta come override del narratore ("Forza il rogo"); `SaltaRogoAsync`
   permette di saltare il rogo sia dalla fase `Voto` sia dal `Ballottaggio`.
 - `ApplicaVoto`/`ApplicaBallottaggio` aggiornano gli esiti mostrati ai telefoni.
+
+### Narratore AI
+
+`Stanza.Regia` diverso da `null` significa che conduce l'AI (`ImpostaNarratoreAiAsync`).
+
+- **Schermo pubblico**: `PartitaGioco` nasconde ruoli, sidebar, diario, export e modale e mostra
+  `TavoloNarratore`. Chi ha creato la stanza gioca anche lui: attivando il flag prima dell'avvio i
+  ruoli vengono **rimescolati** (`CreazionePartita.Rimescola`), perché potrebbe averli già visti.
+  "Torna al narratore umano" chiede conferma: quel pannello mostra tutto.
+- **Avvio**: servono tutti i posti occupati (umani o AI), perché nessuno supplisce a un posto vuoto.
+- **Chiamate**: `Sveglia(ruolo)` → si apre la chiamata (`PrioritaChiamata`) → azione → attesa →
+  `Addormenta(ruolo)`. Finché il ruolo non è chiamato, `Stanza.RuoloChiamato` impedisce al telefono
+  e ai bot di agire, anche se il passo è già quello corrente. Lo stesso fa `VotanteChiamato` al voto.
+- **Tempi**: un'azione simulata dura 5 ± 2 secondi casuali (`AttesaSimulata`). È anche la durata
+  minima delle chiamate vere: un giocatore fulmineo non deve far riconoscere quelle finte.
+- **Segretezza della voce**: di notte la frase dipende solo dal ruolo, mai da nomi, numero di attori,
+  morte, annullamento o trasformazione. Non usare mai `passo.Titolo`, `Istruzione` o `Risultato`:
+  contengono nomi. Il singolare resta anche con i doppioni, e all'Imputato non si dice quale potere
+  ha copiato. All'alba si leggono solo gli eventi non `Riservato`. I ruoli dei caduti e del
+  condannato non vengono rivelati fino alla fine.
+- **Voce e tempo**: il server aspetta che il browser confermi ogni battuta. Il dispositivo manda un
+  battito ogni 3 secondi: se tace per 10, o se il tavolo mette in pausa, la partita si ferma e
+  riprende da lì. Parla un solo dispositivo alla volta.
+- **Attese lunghe**: sollecito generico ogni 45 secondi; dopo 60 il tavolo può premere "Prosegui senza
+  aspettare" e il bersaglio lo sceglie il caso. Al voto si può votare a voce dallo schermo del tavolo.
+- **Audio**: i browser fanno partire voce e musica solo dopo un tocco (scheda "Tocca per dare voce al
+  narratore"). Il wake lock esiste solo su `localhost` o HTTPS: in LAN via `http://` lo schermo va
+  tenuto acceso dalle impostazioni del dispositivo.
 
 ### Notifiche
 
@@ -494,7 +532,7 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 
 ## 10. Test
 
-`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 33 scenari:
+`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 36 scenari:
 
 1. Protezione del Guardiano.
 2. Morte senza protezione.
@@ -529,6 +567,9 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 31. Giro del voto: ordine orario e antiorario, salto dei morti, partenza e verso casuali.
 32. Ruoli morti chiamati nel posto del loro ruolo, in ogni combinazione di vivi e morti.
 33. Ruoli vivi senza azioni chiamati lo stesso: stessa sequenza ogni notte.
+34. Narratore AI: le battute della notte sono identiche con ruoli vivi, morti o senza azioni, e non contengono nomi.
+35. Narratore AI: attese simulate casuali tra 3 e 7 secondi.
+36. Narratore AI: rimescolare i ruoli conserva la composizione e un solo capobranco.
 
 Quando cambi una regola, aggiungi o aggiorna uno scenario qui e lancia il comando di test.
 
@@ -570,6 +611,8 @@ azioni li chiude comunque il narratore.
 - I posti AI non sono salvati nell'export JSON e non vengono ricreati dall'import.
 - La chat degli AI usa template e parole chiave italiane: non capisce domande o
   informazioni fuori schema e non ha una memoria condivisa del branco.
+- Il Narratore AI usa frasi pronte, non un modello linguistico, e la qualità della voce dipende dalle
+  voci italiane installate sul dispositivo (Edge ha le più naturali).
 - Lo stato "ruolo già rivelato" nella modale non è persistito.
 - Nessun test UI automatizzato.
 - Il rilevamento dell'IP LAN preferisce Wi-Fi/Ethernet reali e penalizza gli adattatori
@@ -617,6 +660,10 @@ Poi nel browser (narratore + almeno due schede giocatore):
   spontaneo di un AI (5–11 s il primo), scrivi una domanda scegliendo "Chiedi a ..." e
   verifica che risponda o rifiuti con una motivazione; scrivi un'informazione pubblica con
   un nome e un'accusa e controlla che un AI reagisca fidandosi o dubitando.
+- **Narratore AI**: crea la stanza con il flag → lo schermo non mostra mai ruoli; l'avvio è rifiutato se
+  manca qualcuno; dopo un tocco partono voce e musica; la notte, il dibattito, il voto e il turno
+  successivo procedono senza toccare nulla. Ricarica la pagina a metà notte: la partita si ferma e
+  riprende dopo il tocco. "Passate subito al voto" chiude il dibattito.
 - In una stanza senza AI la chat non compare e "Apri il voto" funziona come sempre.
 - Nella lobby il link primario usa l'host da cui stai scrivendo: dietro tunnel è `https://dominio`, in LAN l'IP del PC.
 - Con `cloudflared tunnel --url http://localhost:5092` attivo, apri l'URL pubblico da un telefono in 4G e verifica che la lobby mostri quel dominio (non l'IP LAN).

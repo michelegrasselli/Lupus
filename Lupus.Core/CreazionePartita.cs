@@ -112,6 +112,22 @@ public static class CreazionePartita
         return partita;
     }
 
+    /// <summary>
+    /// Ridistribuisce a caso i ruoli di una partita non ancora cominciata.
+    /// Serve quando il narratore diventa l'AI: chi ha creato la stanza
+    /// potrebbe aver già visto i ruoli e ora vuole giocare anche lui.
+    /// </summary>
+    public static void Rimescola(Partita partita)
+    {
+        var ruoli = partita.Giocatori.Select(g => g.Ruolo).ToList();
+        Mescola(ruoli);
+
+        for (int i = 0; i < ruoli.Count; i++)
+            partita.Giocatori[i].Ruolo = ruoli[i];
+
+        MotoreLupus.AssegnaCapobrancoCasuale(partita);
+    }
+
     private static void Mescola<T>(IList<T> lista)
     {
         for (int i = lista.Count - 1; i > 0; i--)

@@ -184,7 +184,7 @@ raggiunge Kestrel su `localhost`.
 # Build dell'intera soluzione
 dotnet build Lupus.slnx
 
-# Test del motore di gioco (33 scenari)
+# Test del motore di gioco (36 scenari)
 dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
 ```
 
@@ -254,6 +254,31 @@ Se il ruolo copiato **non ha un potere notturno** (Contadino e simili) non c'è 
 veglia condivisa: il Copione sa di essere un doppione, ma il copiato non lo scopre mai,
 nemmeno alla fine della partita. Il suo ruolo resta privato come prima della copia.
 
+### Narratore AI
+
+Di solito qualcuno deve rinunciare a giocare per narrare. Con il flag **🎙️ Narratore AI**, nella
+Home o nella lobby, la partita la conduce il dispositivo e giocate tutti:
+
+1. crea la stanza con il flag attivo e fai entrare tutti (i posti vuoti si possono dare all'AI);
+2. metti il dispositivo in mezzo al tavolo, sbloccato e con il volume alto;
+3. premi **Avvia la partita**. Se compare "Tocca per dare voce al narratore", tocca lo schermo.
+
+Da lì fa tutto lui: cala la notte, sveglia i ruoli uno alla volta e aspetta che scelgano dal
+telefono, racconta l'alba, apre il dibattito (5 minuti, modificabili nella lobby), chiama i voti
+uno per uno e ricomincia. Sotto la voce suona piano una musica da bosco notturno.
+
+- **Non dice più di un narratore vero.** Lo schermo non mostra mai ruoli o azioni. I ruoli morti o
+  senza azioni vengono chiamati con le stesse parole e un'attesa casuale di 5 secondi, più o meno 2.
+  Attivando il flag prima dell'avvio i ruoli vengono rimescolati, così chi ha creato la stanza non
+  li conosce.
+- **Comandi sul tavolo**: pausa, "Passate subito al voto", voto a voce per chi ha il telefono
+  scarico e, dopo un minuto di attesa, "Prosegui senza aspettare".
+- **Voce**: usa le voci italiane del dispositivo. In "Voce e musica" puoi sceglierne un'altra e
+  regolare i volumi. Edge offre le più naturali, ma quelle online richiedono internet.
+- **Schermo**: su `localhost` o con il link `https` del tunnel resta acceso da solo. Se il tavolo usa un
+  telefono o tablet su `http://<IP>`, disattiva il blocco automatico: a schermo spento la partita
+  si ferma e riprende quando lo riaccendi.
+
 ### Giocatori AI
 
 Un posto AI è affidato al server: agisce, conferma i risultati e vota al rogo come un
@@ -301,6 +326,7 @@ non c'è e si passa direttamente al voto.
 - **Azioni notturne dal telefono**, con fallback del narratore.
 - **Doppioni**: il Copione che copia diventa il doppione del bersaglio; i due si svegliano
   insieme, puntano lo stesso bersaglio e si riconoscono dalla notte successiva alla copia.
+- **Narratore AI** con voce e musica: conduce tutta la partita e nessuno deve rinunciare a giocare.
 - **Giocatori AI** che giocano come persone: scelgono di notte, confermano i risultati e
   votano al rogo, con memoria privata delle proprie indagini.
 - **Chat diurna "La piazza"**: gli AI commentano e bluffano, gli umani fanno domande o
@@ -321,7 +347,7 @@ non c'è e si passa direttamente al voto.
 Lupus.slnx
 ├── Lupus/              # vecchia app console (riferimento storico, invariata)
 ├── Lupus.Core/         # motore di gioco puro e serializzabile
-├── Lupus.Core.Tests/   # harness console con 33 scenari di regole
+├── Lupus.Core.Tests/   # harness console con 36 scenari di regole
 └── Lupus.Web/          # Blazor Server, UI italiana, stanze multiplayer
 ```
 

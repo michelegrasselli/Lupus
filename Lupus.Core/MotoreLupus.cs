@@ -1053,14 +1053,16 @@ public static class MotoreLupus
         };
     }
 
-    private static string ComeSimulare(Ruolo ruolo)
-    {
-        var domanda = ruolo == Ruolo.Imputato
-            ? "Quale potere copiato userai stanotte?"
-            : DescrizionePotere(PoterePerRuolo(ruolo));
+    private static string ComeSimulare(Ruolo ruolo) =>
+        $"chiamalo ad alta voce come sempre, chiedi «{DomandaRuolo(ruolo)}», aspetta qualche secondo e prosegui.";
 
-        return $"chiamalo ad alta voce come sempre, chiedi «{domanda}», aspetta qualche secondo e prosegui.";
-    }
+    /// <summary>
+    /// La domanda da fare ad alta voce al ruolo. All'Imputato non si dice mai
+    /// quale potere ha copiato: rivelerebbe chi lo ha puntato.
+    /// </summary>
+    internal static string DomandaRuolo(Ruolo ruolo) => ruolo == Ruolo.Imputato
+        ? "Quale potere copiato userai stanotte?"
+        : DescrizionePotere(PoterePerRuolo(ruolo));
 
     private static PassoNotte PassoCompletato(
         Partita p, IReadOnlyList<Giocatore> attori, Potere potere, int priorita,

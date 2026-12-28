@@ -59,7 +59,24 @@ giocare da reti diverse, una connessione a internet.
    partita (Impostazioni > Sistema > Alimentazione).
 
 
-3) SE I TELEFONI NON SI COLLEGANO
+3) NARRATORE AI (così giocate tutti)
+   Creando la stanza attiva "Narratore AI" (si può fare anche nella lobby):
+   la partita la conduce la voce del PC, con una musica di sottofondo.
+   - Fai entrare tutti, metti il PC in mezzo al tavolo con il volume alto e
+     premi "Avvia la partita". Se compare "Tocca per dare voce al
+     narratore", fai clic lì.
+   - Lo schermo non mostra ruoli: può guardarlo chiunque.
+   - Il narratore sveglia i ruoli, aspetta le scelte dai telefoni, apre il
+     dibattito (5 minuti, modificabili nella lobby) e poi il voto.
+   - Voce e volumi si regolano in "Voce e musica". Edge ha le voci più
+     naturali. Se non c'è nessuna voce italiana, aggiungila da
+     Impostazioni > Data/ora e lingua > Riconoscimento vocale.
+   - Sul tavolo puoi usare anche un telefono o un tablet: apri lì il gioco
+     con la versione online, che tiene acceso lo schermo da sola. In sola
+     Wi-Fi disattiva il blocco automatico dello schermo.
+
+
+4) SE I TELEFONI NON SI COLLEGANO
    Stessa Wi-Fi:
    - Telefoni e PC devono essere sulla STESSA Wi-Fi.
    - La rete Wi-Fi del PC deve essere "Privata":
@@ -74,13 +91,13 @@ giocare da reti diverse, una connessione a internet.
      tardi, oppure gioca in Wi-Fi.
 
 
-4) PROVARE SENZA INSTALLARE
+5) PROVARE SENZA INSTALLARE
    "Avvia senza installare.bat" accende il gioco direttamente da questa
    cartella; "Avvia online senza installare.bat" fa lo stesso con il tunnel
    (serve cloudflared già installato); "Spegni il server.bat" spegne tutto.
 
 
-5) DISINSTALLARE
+6) DISINSTALLARE
    Impostazioni > App > App installate > "Lupus in Tabula" > Disinstalla,
    oppure "Disinstalla Lupus.bat". Viene tolto anche il cloudflared
    scaricato dall'installer.

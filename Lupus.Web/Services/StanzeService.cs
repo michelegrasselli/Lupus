@@ -446,6 +446,49 @@ public sealed class StanzeService
     }
 
     // ---------------------------------------------------------------------
+    // Narratore AI
+    // ---------------------------------------------------------------------
+
+    /// <summary>
+    /// Affida la conduzione all'AI, o la restituisce al narratore. Prima
+    /// dell'avvio i ruoli vengono ridistribuiti: chi ha creato la stanza può
+    /// averli già visti, e con il Narratore AI vuole giocare anche lui.
+    /// </summary>
+    public async Task<EsitoPasso> ImpostaNarratoreAiAsync(Stanza stanza, string hostToken, bool attivo)
+    {
+        if (!ValidaHost(stanza, hostToken))
+            return EsitoPasso.Fallito("Token narratore non valido.");
+
+        lock (_lock)
+        {
+            var p = stanza.Partita;
+            if (attivo == (stanza.Regia != null))
+                return EsitoPasso.Successo();
+
+            if (attivo && !stanza.Avviata && p.Turno == 1 && p.Giocatori.All(g => g.Vivo && !g.Trasformato))
+                CreazionePartita.Rimescola(p);
+
+            stanza.Regia = attivo ? new RegiaNarratore() : null;
+            p.AggiungiLog(
+                attivo ? "La conduzione passa al Narratore AI." : "La conduzione torna a un narratore umano.",
+                TipoLog.Configurazione);
+            stanza.UltimoAggiornamento = DateTime.Now;
+        }
+
+        await NotificaAsync(stanza.Codice);
+        return EsitoPasso.Successo();
+    }
+
+    /// <summary>Lettura coerente della partita per il Narratore AI.</summary>
+    public T Leggi<T>(Func<T> lettura)
+    {
+        lock (_lock)
+        {
+            return lettura();
+        }
+    }
+
+    // ---------------------------------------------------------------------
     // Avvio e fasi
     // ---------------------------------------------------------------------
 
@@ -458,6 +501,11 @@ public sealed class StanzeService
         {
             if (stanza.Avviata)
                 return EsitoPasso.Fallito("La partita è già avviata.");
+
+            // Senza una persona a supplire, un posto vuoto bloccherebbe la notte.
+            if (stanza.Regia != null && !stanza.TuttiPresenti)
+                return EsitoPasso.Fallito(
+                    "Con il Narratore AI devono esserci tutti: fai entrare chi manca o affida il posto all'AI.");
 
             stanza.Avviata = true;
             stanza.Partita.AggiungiLog(
@@ -608,7 +656,7 @@ public sealed class StanzeService
                 return EsitoPasso.Fallito("Stanotte non hai azioni da fare: prosegue il narratore.");
             if (MotoreLupus.EAnnullato(p, giocatore))
                 return EsitoPasso.Fallito("Sei stato annullato: stanotte non puoi agire.");
-            if (p.PassoCorrente?.Id != passo.Id)
+            if (p.PassoCorrente?.Id != passo.Id || !stanza.RuoloChiamato(passo))
                 return EsitoPasso.Fallito("Non è ancora il tuo turno.");
 
             esito = MotoreLupus.EseguiPasso(p, passoId, bersaglioId);
@@ -648,7 +696,7 @@ public sealed class StanzeService
                 return EsitoPasso.Fallito("Non puoi confermare questa azione.");
             if (MotoreLupus.EAnnullato(p, giocatore) && !passo.Annullato)
                 return EsitoPasso.Fallito("Sei stato annullato: stanotte non puoi agire.");
-            if (p.PassoCorrente?.Id != passo.Id)
+            if (p.PassoCorrente?.Id != passo.Id || !stanza.RuoloChiamato(passo))
                 return EsitoPasso.Fallito("Non è ancora il tuo turno.");
 
             MotoreLupus.ConfermaRisultato(p, passoId);
@@ -805,6 +853,8 @@ public sealed class StanzeService
             return EsitoPasso.Fallito($"{votante.Nome} ha già votato.");
         if (stanza.VotanteCorrenteId != votante.Id)
             return EsitoPasso.Fallito($"Non è il turno di {votante.Nome}: adesso vota {p.NomeDi(stanza.VotanteCorrenteId)}.");
+        if (!stanza.VotanteChiamato(votante.Id))
+            return EsitoPasso.Fallito($"Aspetta: il narratore sta per chiamare {votante.Nome}.");
         if (bersaglioId == votante.Id)
             return EsitoPasso.Fallito("Nessuno può votare se stesso.");
 
@@ -1140,6 +1190,7 @@ public sealed class StanzeService
         lock (_lock)
         {
             _stanze.Remove(stanza.Codice);
+            stanza.Regia = null;
             if (_sottoscrittori.TryGetValue(stanza.Codice, out var lista))
             {
                 callbacks = lista.ToList();
@@ -1185,7 +1236,8 @@ public sealed class StanzeService
         }
     }
 
-    private async Task NotificaAsync(string codice)
+    /// <summary>Avvisa tutti i dispositivi della stanza che qualcosa è cambiato.</summary>
+    public async Task NotificaAsync(string codice)
     {
         Func<Task>[] callbacks;
 
@@ -1238,6 +1290,7 @@ public sealed class StanzeService
 
         foreach (var codice in daRimuovere)
         {
+            _stanze[codice].Regia = null;
             _stanze.Remove(codice);
             _sottoscrittori.Remove(codice);
         }

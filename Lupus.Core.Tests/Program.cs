@@ -25,6 +25,9 @@ var tests = new (string Nome, Action Test)[]
     ("Ruoli morti: vengono comunque chiamati", RuoliMortiChiamati),
     ("Ruoli morti: chiamati al loro posto, non in fondo", OrdineChiamateConMorti),
     ("Ruoli vivi senza azioni: chiamati lo stesso ogni notte", SenzaAzioneChiamati),
+    ("Narratore AI: la voce non distingue vivi, morti e senza azioni", VoceNarratoreRiservata),
+    ("Narratore AI: attese simulate tra 3 e 7 secondi", AtteseSimulate),
+    ("Narratore AI: rimescola i ruoli senza cambiare la composizione", RimescolaRuoli),
     ("Gufo: ballottaggio", GufoBallottaggio),
     ("Rogo: pareggio e secondo voto", PareggioAlRogo),
     ("Rogo: secondo voto in parità, nessuno al rogo", PareggioAncheAlSecondoVoto),
@@ -801,6 +804,90 @@ static void SenzaAzioneChiamati()
     Require(Passo("Copione").AttoreMorto, "Il Copione trasformato e morto va simulato come morto.");
     Require(Passo("Copione").Titolo.Contains("Copione ·"), "Va chiamato come Copione, non col ruolo copiato.");
     ControllaChiamate();
+}
+
+static void VoceNarratoreRiservata()
+{
+    // Tutti i ruoli notturni in partita: la prima notte sono vivi, poi muoiono
+    // quasi tutti e il Copione ha già copiato.
+    var notturni = Ruoli.Tutti.Where(r => r.AzioneNotturna).Select(r => r.Ruolo).ToList();
+    var giocatori = notturni.Select(r => ($"Nome{(int)r}", r))
+        .Concat(Enumerable.Range(1, 6).Select(i => ($"Paesano{i}", Ruolo.Contadino)))
+        .ToArray();
+    var p = Crea(giocatori);
+
+    List<string> Copione(bool giocaLaNotte)
+    {
+        var battute = new List<string>();
+        int? precedente = null;
+        while (p.PassoCorrente is { } passo)
+        {
+            // Come il Narratore AI: una sola chiamata per tutti i passi del ruolo.
+            if (passo.Priorita != precedente)
+            {
+                var ruolo = VoceNarratore.RuoloDaChiamare(passo);
+                battute.Add(VoceNarratore.Sveglia(ruolo));
+                battute.Add(VoceNarratore.Addormenta(ruolo));
+                precedente = passo.Priorita;
+            }
+
+            if (passo.DaSimulare) MotoreLupus.EseguiPasso(p, passo.Id, null);
+            else if (passo.Risultato == null)
+                MotoreLupus.EseguiPasso(p, passo.Id,
+                    giocaLaNotte && passo.OpzioniIds.Contains(Nome(p, "Paesano1")!)
+                        ? Nome(p, "Paesano1")
+                        : passo.OpzioniIds[0]);
+            if (!passo.Completato) MotoreLupus.ConfermaRisultato(p, passo.Id);
+        }
+        return battute;
+    }
+
+    Notte(p);
+    var primaNotte = Copione(true);
+    Require(primaNotte.Count == notturni.Count * 2, $"Dovevano essere chiamati tutti i ruoli: {primaNotte.Count / 2}.");
+
+    foreach (var g in p.Giocatori.Where(g => notturni.Contains(g.Ruolo) && g.Ruolo != Ruolo.Lupo)) g.Vivo = false;
+    p.Fase = FasePartita.NotteIntro;
+    Notte(p);
+    Require(p.PassiNotte.Count(x => x.AttoreMorto) == notturni.Count - 1, "I ruoli dovevano essere morti.");
+    var secondaNotte = Copione(false);
+
+    Require(primaNotte.SequenceEqual(secondaNotte), "Le chiamate cambiano quando i ruoli sono morti.");
+    Require(!primaNotte.Any(b => p.Giocatori.Any(g => b.Contains(g.Nome))), "La voce ha detto il nome di un giocatore.");
+
+    // All'alba si leggono solo gli eventi pubblici.
+    p.RisultatoNotte = new RisultatoNotte();
+    p.AggiungiEvento(p.RisultatoNotte, "Stanotte ci ha lasciato Paesano1...");
+    p.AggiungiEvento(p.RisultatoNotte, "Paesano2 è il Diavolo", true);
+    Require(VoceNarratore.Alba(p) == "Stanotte ci ha lasciato Paesano1.", $"Alba inattesa: '{VoceNarratore.Alba(p)}'.");
+}
+
+static void AtteseSimulate()
+{
+    var attese = Enumerable.Range(0, 500).Select(_ => VoceNarratore.AttesaSimulata().TotalSeconds).ToList();
+    Require(attese.All(a => a is >= 3 and <= 7), "L'attesa deve stare tra 3 e 7 secondi.");
+    Require(attese.Max() - attese.Min() > 2, "L'attesa deve variare ogni volta.");
+}
+
+static void RimescolaRuoli()
+{
+    var p = Crea(
+        ("A", Ruolo.Lupo), ("B", Ruolo.Lupo), ("C", Ruolo.Veggente), ("D", Ruolo.Guardiano),
+        ("E", Ruolo.Contadino), ("F", Ruolo.Contadino), ("G", Ruolo.Contadino));
+    var prima = p.Giocatori.Select(g => g.Ruolo).ToList();
+    var cambiata = false;
+
+    for (int i = 0; i < 50; i++)
+    {
+        CreazionePartita.Rimescola(p);
+        var dopo = p.Giocatori.Select(g => g.Ruolo).ToList();
+        Require(dopo.Order().SequenceEqual(prima.Order()), "La composizione è cambiata.");
+        Require(p.Giocatori.Count(g => g.Capobranco) == 1 && p.Capobranco!.Ruolo == Ruolo.Lupo,
+            "Il capobranco deve essere un solo Lupo.");
+        cambiata |= !dopo.SequenceEqual(prima);
+    }
+
+    Require(cambiata, "I ruoli non vengono mai rimescolati.");
 }
 
 static void AnnullatoSubito()

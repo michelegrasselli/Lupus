@@ -1,0 +1,552 @@
+// Voce e musica del Narratore AI. Gira solo sul dispositivo messo sul tavolo.
+// La voce è la sintesi vocale del browser; la musica è composta qui, nota per
+// nota, e resa una volta sola in un anello che si ripete senza stacchi.
+window.lupusNarratore = (function () {
+    'use strict';
+
+    const CHIAVE = 'lupus.narratore.v1';
+    const impostazioni = Object.assign(
+        { voce: '', volumeVoce: 1, volumeMusica: 0.35 },
+        leggi());
+
+    let ponte = null;           // riferimento al componente Blazor
+    let battitoTimer = null;
+    let ctx = null;
+    let uscitaMusica = null;    // volume scelto dall'utente
+    let attenuatore = null;     // si abbassa mentre il narratore parla
+    let musicaAvviata = false;
+    let sbloccato = false;
+    let voceMia = false;        // questo dispositivo è quello che parla
+    let blocco = null;          // wake lock dello schermo
+    let corrente = 0;
+    let conclusa = 0;
+    let frasi = [];             // tenute vive: Chrome altrimenti perde onend
+
+    function leggi() {
+        try { return JSON.parse(localStorage.getItem(CHIAVE)) || {}; } catch (e) { return {}; }
+    }
+
+    function salva() {
+        try { localStorage.setItem(CHIAVE, JSON.stringify(impostazioni)); } catch (e) { /* storage bloccato */ }
+    }
+
+    // --- Collegamento con la pagina ---------------------------------------
+
+    function avvia(riferimento) {
+        ferma();
+        ponte = riferimento;
+        corrente = conclusa = 0;
+        document.addEventListener('click', gesto, true);
+        document.addEventListener('visibilitychange', tieniAcceso);
+        if (window.speechSynthesis) speechSynthesis.onvoiceschanged = comunicaVoci;
+        battitoTimer = setInterval(battito, 3000);
+
+        // Arrivando dalla home la pagina ha già ricevuto un tocco: di solito
+        // il browser lascia partire l'audio senza chiederne un altro.
+        if (navigator.userActivation && navigator.userActivation.hasBeenActive) sblocca();
+        comunicaVoci();
+        return { sbloccato: false, volumeVoce: impostazioni.volumeVoce, volumeMusica: impostazioni.volumeMusica };
+    }
+
+    function ferma() {
+        ponte = null;
+        clearInterval(battitoTimer);
+        document.removeEventListener('click', gesto, true);
+        document.removeEventListener('visibilitychange', tieniAcceso);
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        frasi = [];
+        if (blocco) { blocco.release().catch(function () { }); blocco = null; }
+        if (ctx) { ctx.close().catch(function () { }); ctx = null; }
+        musicaAvviata = sbloccato = voceMia = false;
+    }
+
+    async function battito(prendi) {
+        if (!ponte || !sbloccato) return;
+        const mio = ponte;
+        try {
+            const mia = await mio.invokeMethodAsync('Battito', corrente, conclusa, prendi === true);
+            if (ponte !== mio) return;
+            voceMia = mia;
+            if (!mia && window.speechSynthesis) speechSynthesis.cancel();
+            regolaMusica(1.5);
+        } catch (e) {
+            // Connessione caduta: il server ferma la partita e la riprende al ritorno.
+        }
+    }
+
+    // --- Sblocco dell'audio: serve un tocco -------------------------------
+
+    function gesto() {
+        // iOS concede la voce solo se la prima frase nasce dentro un tocco.
+        if (!sbloccato && window.speechSynthesis) {
+            const vuota = new SpeechSynthesisUtterance(' ');
+            vuota.volume = 0;
+            speechSynthesis.speak(vuota);
+        }
+        sblocca();
+        tieniAcceso();
+    }
+
+    async function sblocca() {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!ctx && Audio) {
+            ctx = new Audio();
+            attenuatore = ctx.createGain();
+            uscitaMusica = ctx.createGain();
+            uscitaMusica.gain.value = 0;
+            attenuatore.connect(uscitaMusica).connect(ctx.destination);
+        }
+        if (ctx && ctx.state !== 'running') {
+            // Senza un tocco Chrome lascia resume() in sospeso: non si aspetta oltre.
+            const attesa = new Promise(function (ok) { setTimeout(ok, 1000); });
+            await Promise.race([ctx.resume().catch(function () { }), attesa]);
+        }
+        if (sbloccato || !ponte || (ctx && ctx.state !== 'running')) return;
+
+        sbloccato = true;
+        await tieniAcceso();
+        try { await ponte.invokeMethodAsync('Sbloccato', !!blocco, !!window.speechSynthesis); } catch (e) { /* riprova il battito */ }
+        await battito(true);
+        avviaMusica();
+    }
+
+    async function tieniAcceso() {
+        if (document.visibilityState !== 'visible' || !navigator.wakeLock || (blocco && !blocco.released)) return;
+        try { blocco = await navigator.wakeLock.request('screen'); } catch (e) { blocco = null; }
+    }
+
+    // --- Voce ---------------------------------------------------------------
+
+    function vociItaliane() {
+        if (!window.speechSynthesis) return [];
+        return speechSynthesis.getVoices()
+            .filter(function (v) { return /^it\b/i.test(v.lang.replace('_', '-')); })
+            .sort(function (a, b) { return punteggio(b) - punteggio(a); });
+    }
+
+    // Prima le voci neurali, e tra queste quelle maschili più profonde.
+    function punteggio(v) {
+        let p = 0;
+        if (/natural|neural|premium|enhanced|migliorata/i.test(v.name)) p += 50;
+        if (/google/i.test(v.name)) p += 20;
+        if (/diego|giuseppe|benigno|calimero|cataldo|cosimo|gianni|lisandro|rinaldo|luca/i.test(v.name)) p += 10;
+        if (/multilingual/i.test(v.name)) p -= 5;
+        if (v.localService) p += 1;
+        return p;
+    }
+
+    function voceScelta() {
+        const voci = vociItaliane();
+        return voci.find(function (v) { return v.name === impostazioni.voce; }) || voci[0] || null;
+    }
+
+    function comunicaVoci() {
+        if (!ponte) return;
+        const scelta = voceScelta();
+        ponte.invokeMethodAsync('VociDisponibili',
+            vociItaliane().map(function (v) { return v.name; }),
+            scelta ? scelta.name : '').catch(function () { });
+    }
+
+    function parla(id, testo) {
+        if (id <= corrente) return;
+        corrente = id;
+        pronuncia(testo).then(function () {
+            conclusa = Math.max(conclusa, id);
+            battito();
+        });
+    }
+
+    async function pronuncia(testo) {
+        // Frasi brevi: alcune voci di rete si interrompono dopo 15 secondi.
+        const pezzi = testo.match(/[^.!?]+[.!?]*/g) || [testo];
+        if (window.speechSynthesis && speechSynthesis.speaking) speechSynthesis.cancel();
+        attenua(true);
+        for (const pezzo of pezzi) {
+            const frase = pezzo.trim();
+            if (!frase) continue;
+            const voce = voceScelta();
+            const riuscita = await pronunciaFrase(frase, voce);
+            // Una voce di rete senza internet: si ripiega su una locale.
+            if (!riuscita && voce && !voce.localService) {
+                const locale = vociItaliane().find(function (v) { return v.localService; });
+                if (locale) await pronunciaFrase(frase, locale);
+                else await pausa(700 + frase.length * 65);
+            }
+            await pausa(280);
+        }
+        attenua(false);
+    }
+
+    function pronunciaFrase(testo, voce) {
+        // Senza voce le frasi restano sullo schermo il tempo di leggerle.
+        const lettura = 700 + testo.length * 65;
+        if (!window.speechSynthesis) return pausa(lettura).then(function () { return true; });
+
+        return new Promise(function (fatto) {
+            const inizio = performance.now();
+            const u = new SpeechSynthesisUtterance(testo);
+            u.lang = 'it-IT';
+            if (voce) u.voice = voce;
+            u.rate = 0.9;
+            u.pitch = 0.8;
+            u.volume = impostazioni.volumeVoce;
+
+            let chiusa = false;
+            const chiudi = function (esito) {
+                if (chiusa) return;
+                chiusa = true;
+                clearTimeout(guardia);
+                frasi = frasi.filter(function (x) { return x !== u; });
+                fatto(esito);
+            };
+            // Se il browser dimentica di avvisare che ha finito, si va avanti.
+            const guardia = setTimeout(function () { speechSynthesis.cancel(); chiudi(true); }, 5000 + testo.length * 170);
+            // La voce non è uscita: si lascia comunque il tempo di leggere la
+            // frase, a meno che non ci sia un'altra voce da provare subito.
+            const muta = function () {
+                const resto = Math.max(0, lettura - (performance.now() - inizio));
+                pausa(voce && !voce.localService ? 0 : resto).then(function () { chiudi(false); });
+            };
+            u.onend = function () {
+                // Alcuni browser senza motore vocale "finiscono" all'istante.
+                if (performance.now() - inizio < lettura * 0.25) muta(); else chiudi(true);
+            };
+            u.onerror = function (e) {
+                if (e.error === 'interrupted' || e.error === 'canceled') chiudi(true); else muta();
+            };
+            frasi.push(u);
+            speechSynthesis.speak(u);
+        });
+    }
+
+    function pausa(ms) {
+        return new Promise(function (ok) { setTimeout(ok, ms); });
+    }
+
+    // --- Musica -------------------------------------------------------------
+
+    function attenua(si) {
+        if (ctx && attenuatore) attenuatore.gain.setTargetAtTime(si ? 0.45 : 1, ctx.currentTime, si ? 0.15 : 0.8);
+    }
+
+    function regolaMusica(tempo) {
+        if (ctx && uscitaMusica)
+            uscitaMusica.gain.setTargetAtTime(voceMia ? impostazioni.volumeMusica : 0, ctx.currentTime, tempo || 0.1);
+    }
+
+    async function avviaMusica() {
+        if (musicaAvviata || !ctx) return;
+        musicaAvviata = true;
+        const mio = ctx;
+        try {
+            const anello = await componi();
+            if (ctx !== mio) return;
+            const sorgente = ctx.createBufferSource();
+            sorgente.buffer = anello;
+            sorgente.loop = true;
+            sorgente.connect(attenuatore);
+            sorgente.start();
+            regolaMusica(2);
+        } catch (e) {
+            console.warn('Musica del narratore non disponibile:', e);
+        }
+    }
+
+    // Un bosco di notte in re minore: bordone di ghironda, vento, tamburo
+    // lontano, un liuto che pizzica poche note e un flauto che risponde.
+    const DURATA = 96;
+    const CODA = 6;
+    const FREQUENZA = 22050;
+
+    async function componi() {
+        const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        const o = new Offline(2, (DURATA + CODA) * FREQUENZA, FREQUENZA);
+        const caso = semeCasuale(1348);
+
+        const uscita = o.createGain();
+        uscita.connect(o.destination);
+        const riverbero = o.createConvolver();
+        riverbero.buffer = eco(o, caso);
+        const ritorno = o.createGain();
+        ritorno.gain.value = 0.9;
+        riverbero.connect(ritorno).connect(uscita);
+
+        // I suoni continui entrano mentre la loro coda esce: nell'anello le due
+        // metà si sommano e la giuntura non si sente.
+        const continui = o.createGain();
+        continui.gain.setValueAtTime(0, 0);
+        continui.gain.linearRampToValueAtTime(1, CODA);
+        continui.gain.setValueAtTime(1, DURATA);
+        continui.gain.linearRampToValueAtTime(0, DURATA + CODA);
+        continui.connect(uscita);
+        continui.connect(riverbero);
+
+        bordone(o, continui);
+        vento(o, continui, caso);
+
+        const accordi = [
+            [50, 57, 62, 65], [50, 58, 62, 65], [48, 55, 60, 64], [45, 57, 60, 64],
+            [50, 57, 62, 65], [43, 55, 58, 62], [46, 53, 58, 62], [45, 52, 57, 61]
+        ];
+        accordi.forEach(function (note, i) { coro(o, riverbero, i * 12, note); });
+
+        // [secondo, nota midi, intensità]
+        const liuto = [
+            [2, 62, 1], [3.5, 65, .7], [4.25, 64, .6], [5, 62, .8], [8, 57, .7],
+            [14, 62, .9], [15.5, 65, .7], [17, 70, .8], [18.5, 69, .7], [20, 65, .6],
+            [26, 67, .9], [27.5, 64, .7], [29, 60, .8], [32, 55, .6],
+            [38, 64, .9], [39.5, 60, .7], [41, 57, .8], [44, 52, .6],
+            [50, 62, 1], [51.5, 69, .8], [52.25, 67, .6], [53, 65, .7], [56, 62, .6],
+            [62, 67, .9], [63.5, 70, .8], [65, 69, .7], [66.5, 67, .6], [68, 62, .7],
+            [74, 65, .9], [75.5, 62, .7], [77, 58, .8], [80, 53, .6],
+            [86, 64, .9], [87.5, 61, .8], [89, 57, .8], [92, 45, .7]
+        ];
+        const corde = {};
+        liuto.forEach(function (n) {
+            const s = o.createBufferSource();
+            s.buffer = corde[n[1]] || (corde[n[1]] = corda(o, hz(n[1]), caso));
+            const g = o.createGain();
+            g.gain.value = 0.2 * n[2];
+            const p = panorama(o, -0.35);
+            s.connect(g).connect(p);
+            p.connect(uscita);
+            p.connect(riverbero);
+            s.start(n[0]);
+        });
+
+        [[21, 74, 3], [24, 72, 2], [26, 69, 4], [45, 69, 2], [47, 72, 1.5], [48.5, 74, 4.5],
+         [69, 77, 2.5], [71.5, 76, 1.5], [73, 74, 5], [88, 73, 2], [90, 69, 4]]
+            .forEach(function (n) { flauto(o, uscita, riverbero, n[0], hz(n[1]), n[2], caso); });
+
+        for (let t = 0; t < DURATA; t += 6) {
+            tamburo(o, uscita, riverbero, t + 0.02, 0.5);
+            if (t % 12 === 6) tamburo(o, uscita, riverbero, t + 0.8, 0.28);
+        }
+
+        return richiudi(await renderizza(o));
+    }
+
+    function renderizza(o) {
+        // Safari più vecchi non restituiscono una promessa.
+        return new Promise(function (ok, no) {
+            o.oncomplete = function (e) { ok(e.renderedBuffer); };
+            const p = o.startRendering();
+            if (p && p.catch) p.catch(no);
+        });
+    }
+
+    // Somma la coda all'inizio e porta il picco a un livello noto.
+    function richiudi(intero) {
+        const n = DURATA * FREQUENZA;
+        const anello = ctx.createBuffer(2, n, FREQUENZA);
+        let picco = 0;
+        for (let c = 0; c < 2; c++) {
+            const da = intero.getChannelData(c);
+            const a = anello.getChannelData(c);
+            a.set(da.subarray(0, n));
+            for (let i = n; i < da.length; i++) a[i - n] += da[i];
+            for (let i = 0; i < n; i++) picco = Math.max(picco, Math.abs(a[i]));
+        }
+        for (let c = 0; c < 2; c++) {
+            const a = anello.getChannelData(c);
+            for (let i = 0; i < n; i++) a[i] *= 0.8 / (picco || 1);
+        }
+        return anello;
+    }
+
+    function hz(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+    // Frequenze che compiono cicli interi in un giro dell'anello.
+    function intera(f) { return Math.round(f * DURATA) / DURATA; }
+
+    function semeCasuale(s) {
+        return function () {
+            s = (s + 0x6D2B79F5) | 0;
+            let t = Math.imul(s ^ (s >>> 15), 1 | s);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    function panorama(o, valore) {
+        if (!o.createStereoPanner) return o.createGain();
+        const p = o.createStereoPanner();
+        p.pan.value = valore;
+        return p;
+    }
+
+    function eco(o, caso) {
+        const n = Math.floor(3.5 * FREQUENZA);
+        const b = o.createBuffer(2, n, FREQUENZA);
+        for (let c = 0; c < 2; c++) {
+            const d = b.getChannelData(c);
+            let basso = 0;
+            for (let i = 0; i < n; i++) {
+                basso += 0.35 * ((caso() * 2 - 1) - basso);
+                d[i] = basso * Math.pow(1 - i / n, 3);
+            }
+        }
+        return b;
+    }
+
+    function bordone(o, uscita) {
+        const filtro = o.createBiquadFilter();
+        filtro.type = 'lowpass';
+        filtro.frequency.value = 420;
+        const onda = o.createOscillator();
+        const ampiezza = o.createGain();
+        onda.frequency.value = intera(1 / 16);
+        ampiezza.gain.value = 170;
+        onda.connect(ampiezza).connect(filtro.frequency);
+        onda.start();
+        const g = o.createGain();
+        g.gain.value = 0.05;
+        filtro.connect(g).connect(uscita);
+        [[38, 0, .9], [38, .19, .7], [45, .11, .6], [50, -.13, .5], [50, .23, .35]].forEach(function (v) {
+            const osc = o.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.value = intera(hz(v[0]) + v[1]);
+            const l = o.createGain();
+            l.gain.value = v[2];
+            osc.connect(l).connect(filtro);
+            osc.start();
+        });
+    }
+
+    function vento(o, uscita, caso) {
+        const n = (DURATA + CODA) * FREQUENZA;
+        const giro = DURATA * FREQUENZA;
+        const b = o.createBuffer(1, n, FREQUENZA);
+        const d = b.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = i < giro ? caso() * 2 - 1 : d[i - giro];
+        const s = o.createBufferSource();
+        s.buffer = b;
+        const f = o.createBiquadFilter();
+        f.type = 'bandpass';
+        f.Q.value = 1.6;
+        f.frequency.value = 480;
+        const g = o.createGain();
+        g.gain.value = 0.02;
+        [[3, 190, f.frequency], [5, 90, f.frequency], [4, 0.012, g.gain]].forEach(function (v) {
+            const lfo = o.createOscillator();
+            const a = o.createGain();
+            lfo.frequency.value = v[0] / DURATA;
+            a.gain.value = v[1];
+            lfo.connect(a).connect(v[2]);
+            lfo.start();
+        });
+        s.connect(f).connect(g).connect(uscita);
+        s.start();
+    }
+
+    function coro(o, riverbero, t, note) {
+        const f = o.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = 700;
+        const g = o.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.022, t + 5);
+        g.gain.setValueAtTime(0.022, t + 9);
+        g.gain.linearRampToValueAtTime(0, t + 14);
+        f.connect(g).connect(riverbero);
+        note.forEach(function (n) {
+            [-0.4, 0.4].forEach(function (scarto) {
+                const osc = o.createOscillator();
+                osc.type = 'triangle';
+                osc.frequency.value = hz(n) + scarto;
+                osc.connect(f);
+                osc.start(t);
+                osc.stop(t + 14);
+            });
+        });
+    }
+
+    // Corda pizzicata (Karplus-Strong).
+    function corda(o, f, caso) {
+        const n = Math.floor(3.2 * FREQUENZA);
+        const b = o.createBuffer(1, n, FREQUENZA);
+        const d = b.getChannelData(0);
+        const periodo = Math.round(FREQUENZA / f);
+        let prima = 0;
+        for (let i = 0; i < periodo; i++) { prima += 0.5 * ((caso() * 2 - 1) - prima); d[i] = prima; }
+        for (let i = periodo; i < n; i++)
+            d[i] = 0.9965 * 0.5 * (d[i - periodo] + d[Math.max(0, i - periodo - 1)]);
+        for (let i = 0; i < 30; i++) d[i] *= i / 30;
+        for (let i = 0; i < 2000; i++) d[n - 1 - i] *= i / 2000;
+        return b;
+    }
+
+    function flauto(o, uscita, riverbero, t, f, durata, caso) {
+        const g = o.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.035, t + 0.35);
+        g.gain.setValueAtTime(0.035, t + durata - 0.5);
+        g.gain.linearRampToValueAtTime(0, t + durata + 0.3);
+        const p = panorama(o, 0.4);
+        g.connect(p);
+        p.connect(riverbero);
+        const diretto = o.createGain();
+        diretto.gain.value = 0.4;
+        p.connect(diretto).connect(uscita);
+
+        const vibrato = o.createOscillator();
+        const profondita = o.createGain();
+        vibrato.frequency.value = 4.6;
+        profondita.gain.setValueAtTime(0, t);
+        profondita.gain.linearRampToValueAtTime(f * 0.007, t + Math.min(1.5, durata));
+        vibrato.connect(profondita);
+        [[1, 1], [2, .18], [3, .06]].forEach(function (a) {
+            const osc = o.createOscillator();
+            const l = o.createGain();
+            osc.frequency.value = f * a[0];
+            l.gain.value = a[1];
+            profondita.connect(osc.frequency);
+            osc.connect(l).connect(g);
+            osc.start(t);
+            osc.stop(t + durata + 0.4);
+        });
+        vibrato.start(t);
+        vibrato.stop(t + durata + 0.4);
+
+        const n = Math.floor((durata + 0.4) * FREQUENZA);
+        const b = o.createBuffer(1, n, FREQUENZA);
+        const d = b.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (caso() * 2 - 1) * 0.12;
+        const fiato = o.createBufferSource();
+        const banda = o.createBiquadFilter();
+        banda.type = 'bandpass';
+        banda.frequency.value = f * 2;
+        fiato.buffer = b;
+        fiato.connect(banda).connect(g);
+        fiato.start(t);
+    }
+
+    function tamburo(o, uscita, riverbero, t, forza) {
+        const osc = o.createOscillator();
+        const g = o.createGain();
+        osc.frequency.setValueAtTime(115, t);
+        osc.frequency.exponentialRampToValueAtTime(52, t + 0.18);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.16 * forza, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+        osc.connect(g);
+        g.connect(uscita);
+        g.connect(riverbero);
+        osc.start(t);
+        osc.stop(t + 1);
+    }
+
+    // --- Comandi dalla pagina -----------------------------------------------
+
+    return {
+        avvia: avvia,
+        ferma: ferma,
+        parla: parla,
+        prova: function () { return pronuncia('Io sono il narratore. La notte sta per scendere sul villaggio.'); },
+        impostaVoce: function (nome) { impostazioni.voce = nome; salva(); },
+        impostaVolumeVoce: function (v) { impostazioni.volumeVoce = v; salva(); },
+        impostaVolumeMusica: function (v) { impostazioni.volumeMusica = v; salva(); regolaMusica(); },
+        _componi: async function () { ctx = ctx || new AudioContext(); return componi(); }
+    };
+})();

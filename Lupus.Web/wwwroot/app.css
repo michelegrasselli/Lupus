@@ -3992,3 +3992,117 @@ h3,
         grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
     }
 }
+
+/* -------------------------------------------------------------------------
+   Narratore AI: lo schermo in mezzo al tavolo
+   ------------------------------------------------------------------------- */
+
+.game-grid.tavolo {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: 860px;
+    margin-inline: auto;
+}
+
+.tavolo-card {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 18px;
+    min-height: 260px;
+    text-align: center;
+}
+
+.tavolo-battuta {
+    max-width: 26ch;
+    font-family: var(--font-titoli);
+    font-size: clamp(1.4rem, 4.4vw, 2.3rem);
+    font-weight: 700;
+    line-height: 1.35;
+    text-wrap: balance;
+}
+
+.tavolo-tempo {
+    font-family: var(--font-titoli);
+    font-size: clamp(3rem, 12vw, 5.5rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.tavolo-attesa {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+}
+
+.tavolo-comandi {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+.audio-card summary {
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.audio-righe {
+    display: grid;
+    gap: 12px;
+    margin: 14px 0;
+}
+
+.audio-righe label,
+.durata-dibattito {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    font-size: 0.88rem;
+}
+
+.audio-righe input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+}
+
+.audio-righe select,
+.durata-dibattito select {
+    min-width: 0;
+    padding: 9px 10px;
+    border: 2px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--panel-2);
+    color: var(--text);
+}
+
+.audio-sblocca {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    width: 100%;
+    color: var(--text);
+    text-align: center;
+    cursor: pointer;
+}
+
+.audio-sblocca > span:first-child {
+    font-size: 2.4rem;
+}
+
+.narratore-ai-box {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 14px 16px;
+    border: 2px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+}
+
+.narratore-ai-box .toggle {
+    margin-top: 0;
+    color: var(--text);
+    font-size: 1rem;
+}

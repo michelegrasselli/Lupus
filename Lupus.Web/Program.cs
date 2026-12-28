@@ -37,6 +37,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddSingleton<StanzeService>();
 builder.Services.AddSingleton<GiocatoriAi>();
 builder.Services.AddHostedService<AiWorker>();
+builder.Services.AddHostedService<NarratoreAi>();
 builder.Services.AddSingleton<ReteHelper>();
 builder.Services.AddScoped<LinkAccesso>();
 builder.Services.AddScoped<ArchivioPartita>();

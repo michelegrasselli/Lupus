@@ -1,0 +1,211 @@
+@* Gli altoparlanti del Narratore AI: collega questo dispositivo alla regia, pronuncia le battute e regola voce e musica. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (Regia.HaLaVoce(dispositivoId))
+{
+    <details class="card audio-card">
+        <summary>🔊 Voce e musica</summary>
+
+        <div class="audio-righe">
+            <label>
+                <span>Voce</span>
+                @if (voci.Length == 0)
+                {
+                    <em class="muted small">Nessuna voce italiana su questo dispositivo: installane una dalle impostazioni di sistema.</em>
+                }
+                else
+                {
+                    <select value="@voce" @onchange="CambiaVoce" aria-label="Voce del narratore">
+                        @foreach (var nome in voci)
+                        {
+                            <option value="@nome">@nome</option>
+                        }
+                    </select>
+                }
+            </label>
+            <label>
+                <span>Volume voce</span>
+                <input type="range" min="0" max="1" step="0.05" value="@Numero(volumeVoce)" @onchange="CambiaVolumeVoce" />
+            </label>
+            <label>
+                <span>Volume musica</span>
+                <input type="range" min="0" max="1" step="0.05" value="@Numero(volumeMusica)" @onchange="CambiaVolumeMusica" />
+            </label>
+        </div>
+
+        @if (!Regia.StaParlando)
+        {
+            <button type="button" class="btn btn-ghost btn-sm" @onclick="Prova">Prova la voce</button>
+        }
+    </details>
+
+    @if (!schermoAcceso)
+    {
+        <div class="alert alert-info">
+            <span>
+                Qui il browser non può tenere acceso lo schermo da solo: disattiva il blocco automatico
+                del dispositivo, altrimenti il narratore si ferma quando lo schermo si spegne.
+            </span>
+        </div>
+    }
+}
+else if (Regia.VocePresente)
+{
+    <div class="alert alert-info">
+        <span>Il narratore sta parlando da un altro dispositivo.</span>
+        <button type="button" class="btn btn-ghost btn-sm" @onclick="PrendiLaVoce">Parla da qui</button>
+    </div>
+}
+else
+{
+    <button type="button" class="card audio-sblocca">
+        <span aria-hidden="true">🔊</span>
+        <strong>Tocca per dare voce al narratore</strong>
+        <span class="muted small">Il browser fa partire voce e musica solo dopo un tocco. Alza il volume.</span>
+    </button>
+}
+
+@code {
+    [Parameter, EditorRequired] public RegiaNarratore Regia { get; set; } = default!;
+
+    /// <summary>La voce è arrivata o cambiata: la pagina deve ridisegnarsi.</summary>
+    [Parameter] public EventCallback OnCambiata { get; set; }
+
+    private readonly string dispositivoId = Guid.NewGuid().ToString("N");
+    private DotNetObjectReference<AudioNarratore>? riferimento;
+    private RegiaNarratore? collegata;
+    private int ultimaInviata;
+    private bool schermoAcceso = true;
+    private string[] voci = Array.Empty<string>();
+    private string voce = "";
+    private double volumeVoce = 1;
+    private double volumeMusica = 0.35;
+
+    private sealed record StatoAudio(bool Sbloccato, double VolumeVoce, double VolumeMusica);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Spegnere e riaccendere il flag crea una regia nuova: si riparte.
+        if (collegata != Regia)
+        {
+            collegata?.Scollega(dispositivoId);
+            collegata = Regia;
+            ultimaInviata = 0;
+            riferimento ??= DotNetObjectReference.Create(this);
+
+            var stato = await JS.InvokeAsync<StatoAudio>("lupusNarratore.avvia", riferimento);
+            (volumeVoce, volumeMusica) = (stato.VolumeVoce, stato.VolumeMusica);
+            StateHasChanged();
+        }
+
+        await DiBattutaAsync();
+    }
+
+    private async Task DiBattutaAsync()
+    {
+        if (!Regia.HaLaVoce(dispositivoId) || !Regia.StaParlando) return;
+        if (Regia.Battuta is not { } battuta || battuta.Id <= ultimaInviata) return;
+
+        ultimaInviata = battuta.Id;
+        try
+        {
+            await JS.InvokeVoidAsync("lupusNarratore.parla", battuta.Id, battuta.Testo);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
+        {
+            // Connessione caduta: al ritorno il battito la fa ripetere.
+        }
+    }
+
+    /// <summary>
+    /// Segno di vita del browser, ogni 3 secondi e a fine battuta. Porta con
+    /// sé l'ultima battuta conclusa, così un messaggio perso non blocca nulla.
+    /// </summary>
+    [JSInvokable]
+    public async Task<bool> Battito(int corrente, int conclusa, bool prendi)
+    {
+        var primaMia = Regia.HaLaVoce(dispositivoId);
+        var mia = Regia.Battito(dispositivoId, prendi);
+
+        if (mia)
+        {
+            Regia.Conclusa(conclusa);
+            // Battuta mai arrivata al browser (connessione caduta a metà).
+            if (Regia.Battuta?.Id > corrente && ultimaInviata > corrente) ultimaInviata = corrente;
+            await DiBattutaAsync();
+        }
+
+        if (mia != primaMia)
+        {
+            StateHasChanged();
+            await OnCambiata.InvokeAsync();
+        }
+
+        return mia;
+    }
+
+    [JSInvokable]
+    public void Sbloccato(bool tieneAccesoLoSchermo, bool haVoce)
+    {
+        schermoAcceso = tieneAccesoLoSchermo;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void VociDisponibili(string[] nomi, string scelta)
+    {
+        voci = nomi;
+        voce = scelta;
+        StateHasChanged();
+    }
+
+    private async Task PrendiLaVoce()
+    {
+        Regia.Battito(dispositivoId, prendi: true);
+        await OnCambiata.InvokeAsync();
+    }
+
+    private async Task CambiaVoce(ChangeEventArgs e)
+    {
+        voce = e.Value?.ToString() ?? "";
+        await JS.InvokeVoidAsync("lupusNarratore.impostaVoce", voce);
+    }
+
+    private async Task CambiaVolumeVoce(ChangeEventArgs e)
+    {
+        volumeVoce = Leggi(e);
+        await JS.InvokeVoidAsync("lupusNarratore.impostaVolumeVoce", volumeVoce);
+    }
+
+    private async Task CambiaVolumeMusica(ChangeEventArgs e)
+    {
+        volumeMusica = Leggi(e);
+        await JS.InvokeVoidAsync("lupusNarratore.impostaVolumeMusica", volumeMusica);
+    }
+
+    private async Task Prova() => await JS.InvokeVoidAsync("lupusNarratore.prova");
+
+    private static string Numero(double valore) =>
+        valore.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private static double Leggi(ChangeEventArgs e) =>
+        double.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var v)
+            ? Math.Clamp(v, 0, 1) : 0;
+
+    public async ValueTask DisposeAsync()
+    {
+        collegata?.Scollega(dispositivoId);
+
+        try
+        {
+            await JS.InvokeVoidAsync("lupusNarratore.ferma");
+        }
+        catch (JSDisconnectedException)
+        {
+            // Il circuito è già chiuso: il browser ha spento tutto da solo.
+        }
+
+        riferimento?.Dispose();
+    }
+}

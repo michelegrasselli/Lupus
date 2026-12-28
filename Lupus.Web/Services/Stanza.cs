@@ -27,6 +27,23 @@ public sealed class Stanza
     /// </summary>
     public bool Avviata { get; set; }
 
+    /// <summary>
+    /// Presente solo quando il narratore è l'AI: scandisce le chiamate, la
+    /// voce e le attese (vedi <see cref="NarratoreAi"/>).
+    /// </summary>
+    public RegiaNarratore? Regia { get; set; }
+
+    /// <summary>
+    /// Il ruolo di questo passo è stato chiamato. Con un narratore umano basta
+    /// che sia il passo corrente; il Narratore AI deve prima averlo svegliato.
+    /// </summary>
+    public bool RuoloChiamato(PassoNotte passo) =>
+        Regia is not { } regia || regia.PrioritaChiamata == passo.Priorita;
+
+    /// <summary>Come sopra, per chi deve votare.</summary>
+    public bool VotanteChiamato(string giocatoreId) =>
+        Regia is not { } regia || regia.VotanteChiamatoId == giocatoreId;
+
     public DateTime CreataIl { get; init; } = DateTime.Now;
     public DateTime UltimoAggiornamento { get; set; } = DateTime.Now;
 

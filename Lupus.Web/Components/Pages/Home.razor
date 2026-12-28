@@ -303,6 +303,11 @@
                     </ul>
                 }
 
+                <label class="toggle">
+                    <input type="checkbox" @bind="narratoreAi" />
+                    <span>🎙️ Narratore AI: conduce la voce del dispositivo, potete giocare tutti</span>
+                </label>
+
                 <button type="button" class="btn btn-primary btn-block" @onclick="CreaStanza" disabled="@(!PuoiCreare)">
                     Crea la stanza
                 </button>
@@ -352,6 +357,7 @@
     private Dictionary<Ruolo, int> composizione = new();
     private List<NomeEntry> nomi = new();
     private bool assegnaCasualmente = true;
+    private bool narratoreAi;
     private string? errore;
     private string? erroreIngresso;
     private string codiceIngresso = "";
@@ -501,6 +507,9 @@
                 composizione,
                 assegnaCasualmente,
                 postiAi);
+
+            if (narratoreAi)
+                await Stanze.ImpostaNarratoreAiAsync(stanza, hostToken, true);
 
             await Sessioni.SalvaAsync(new SessioneBrowser
             {
