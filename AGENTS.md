@@ -50,7 +50,7 @@ Esegui dalla root `C:\Users\miche\Desktop\PROGETTI_AI\Lupus`.
 # Build dell'intera soluzione
 dotnet build Lupus.slnx
 
-# Test del motore (harness console, 32 scenari)
+# Test del motore (harness console, 33 scenari)
 dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
 
 # Avvio web (profilo HTTP, senza certificati)
@@ -338,7 +338,7 @@ NotteIntro → Notte → Alba → Giorno → Voto → Ballottaggio → Esecuzion
 ```
 
 - `Avvia` imposta turno 1, `NotteIntro`, prepara la notte e assegna a caso il capobranco iniziale se manca.
-- `IniziaNotte` genera i `PassiNotte` in ordine di priorità. Se il capobranco è caduto o ha cambiato ruolo, ne viene scelto subito un altro a caso tra i Lupi vivi (non esiste più un passo di elezione manuale). I passi senza bersagli validi vengono creati già completati con un risultato informativo. Anche i ruoli i cui attori sono tutti morti ricevono un passo (`AttoreMorto = true`), **aperto**: il narratore legge "Simula l'azione del ruolo X, che è morto…", finge la chiamata e lo chiude con `EseguiPasso(p, passoId, null)`. Numero, ordine e durata delle chiamate non devono rivelare quali ruoli sono caduti. Gli attori vivi con lo stesso ruolo condividono un solo passo (`AttoriIds`), come il branco.
+- `IniziaNotte` genera i `PassiNotte` in ordine di priorità. Se il capobranco è caduto o ha cambiato ruolo, ne viene scelto subito un altro a caso tra i Lupi vivi (non esiste più un passo di elezione manuale). I ruoli vivi senza nulla da fare ricevono un passo `SenzaAzione`, **aperto**, che il narratore simula come quello dei morti. Anche i ruoli i cui attori sono tutti morti ricevono un passo (`AttoreMorto = true`), **aperto**: il narratore legge "Simula l'azione del ruolo X, che è morto…", finge la chiamata e lo chiude con `EseguiPasso(p, passoId, null)`. Numero, ordine e durata delle chiamate non devono rivelare quali ruoli sono caduti. Gli attori vivi con lo stesso ruolo condividono un solo passo (`AttoriIds`), come il branco.
 - `EseguiPasso(partita, passoId, bersaglioId)` registra l'azione e calcola il risultato. Se `RichiedeConferma`, il passo resta non completato e la UI mostra il risultato con un pulsante di conferma; altrimenti si completa subito.
 - `ConfermaRisultato` completa un passo informativo che richiede conferma.
 - `RisolviNotte` applica morti, trappole, Kamikaze, Baby Lupo, Diavolo, Copioni e calcola il risultato dell'alba. Imposta `Fase = Alba` oppure `Finita` se c'è una vittoria.
@@ -359,6 +359,7 @@ NotteIntro → Notte → Alba → Giorno → Voto → Ballottaggio → Esecuzion
 - `Partita.NotteCompleta` è `PassiNotte.All(p => p.Completato)`.
 - I passi informativi già completati hanno `Saltato = true` e `Risultato` valorizzato. Il loro `Potere` deve essere quello reale del ruolo o `Potere.Nessuno`, mai il valore predefinito `Lupo`: altrimenti il diario del narratore li attribuisce al branco.
 - I passi dei ruoli morti hanno `AttoreMorto = true`, `Potere.Nessuno` e nascono con `Completato = false`: li chiude il narratore. Non vengono mostrati ai giocatori.
+- I passi dei ruoli vivi senza azioni hanno `SenzaAzione = true`, nessuna opzione e `NotaAttore` (il testo per il telefono; `Istruzione` è solo per il narratore). Li chiude solo il narratore con `EseguiPasso(p, passoId, null)`; `DaSimulare` vale per morti e senza azioni. `RuoloChiamato` è il ruolo da annunciare, che per un Copione trasformato resta Copione.
 - I passi annullati hanno `Annullato = true`, `Saltato = true`, `RichiedeConferma = true`, nessuna opzione e `Risultato` già valorizzato: si chiudono con `ConfermaRisultato` (narratore, "Ho capito" del telefono o AI). `EseguiPasso` li rifiuta.
 - I passi che richiedono conferma hanno `RichiedeConferma = true`; dopo `EseguiPasso` hanno `Risultato` ma `Completato = false`.
 - `PassoNotte.AttoriIds`/`AzioneNotte.AttoriIds` elencano tutti gli attori che agiscono insieme; `ElencoAttori()` restituisce la lista e, se è vuota (salvataggi vecchi), il solo `AttoreId`. Non leggere `AttoreId` per decidere chi può agire: usare `ElencoAttori()`.
@@ -386,7 +387,7 @@ Le regole sono state portate dalla console, correggendo i bug evidenti. Le modif
 11. **Annullatore**: blocca il potere del bersaglio per la notte. Appena agisce, il passo del bersaglio diventa `Annullato` e il telefono lo avvisa **subito** ("Sei stato annullato!"), senza fargli scegliere nulla. Se un altro attore dello stesso ruolo è libero, il passo resta suo. I Lupi sono immuni se ci sono più lupi vivi (branco).
 12. **Imputato**: copia i poteri di chi lo ha puntato quella notte e li usa subito. Se ci sono più Imputati vivi usano insieme **l'unione** dei poteri copiati da ciascuno: ogni potere genera un solo passo condiviso con tutti gli Imputati come attori. I passi dell'Imputato vengono generati solo dopo i passi con priorità inferiore a 10. Se copia il Lupo, il suo attacco può colpire anche un Lupo vero (il branco invece non può).
 13. **Vittoria**: Buoni se non restano lupi; Lupi se `lupi >= altri vivi`; Pareggio se non resta nessuno; Diavolo se sbranato e votato nello stesso turno.
-14. **Ruoli morti**: ogni ruolo notturno viene chiamato anche se il suo attore è morto. Il passo non produce azioni: il narratore ne simula la chiamata e prosegue, così i vivi non possono dedurre quali personaggi sono caduti dal numero o dall'ordine delle chiamate. Il branco resta una chiamata unica: i lupi morti non alterano la chiamata del branco.
+14. **Ruoli morti**: ogni ruolo notturno viene chiamato anche se il suo attore è morto. Il passo non produce azioni: il narratore ne simula la chiamata e prosegue, così i vivi non possono dedurre quali personaggi sono caduti dal numero o dall'ordine delle chiamate. Vale anche per i vivi che stanotte non hanno nulla da fare (Imputato senza poteri da replicare, Cacciatore a riposo, Becchino senza morti, Copione che ha già copiato): il narratore legge "Simula l'azione del ruolo X, che stanotte non fa azioni…" e il telefono dice al giocatore che non ha azioni. Così la sequenza delle chiamate è identica ogni notte. Il branco resta una chiamata unica: i lupi morti non alterano la chiamata del branco.
 15. **Pareggio al rogo**: se due o più giocatori hanno lo stesso numero massimo di voti si apre un secondo voto solo tra loro (più gli eventuali gufati vivi). Se anche il secondo voto è in parità nessuno va al rogo e si passa all'esecuzione vuota. Il narratore può in ogni caso forzare o saltare il rogo.
 
 Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
@@ -410,8 +411,8 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 - **Timeline** delle fasi con stato `done/current/todo`.
 - **Lobby**: link per i telefoni, posti occupati, "Libera" per un posto, "RiempiConAi" con
   **🤖 AI** su un posto libero, "Rendi umano" per un posto AI, "Avvia la partita".
-- **Notte**: passo corrente, picker con ruoli, risultato con conferma, ruoli morti da
-  simulare ("Azione simulata, prosegui"), passi annullati, log dei passi,
+- **Notte**: passo corrente, picker con ruoli, risultato con conferma, ruoli morti o senza
+  azioni da simulare ("Azione simulata, prosegui"), passi annullati, log dei passi,
   "Risolvi la notte" quando `NotteCompleta`.
 - **Alba**: eventi pubblici, caduti, gufati, eventi riservati, interruttore "Rivela i ruoli dei caduti".
 - **Giorno**: vivi, candidati del Gufo, "Apri il voto", e la chat **La piazza** (sola
@@ -493,7 +494,7 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 
 ## 10. Test
 
-`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 32 scenari:
+`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 33 scenari:
 
 1. Protezione del Guardiano.
 2. Morte senza protezione.
@@ -527,14 +528,15 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 30. Annullato avvisato subito, senza poter agire.
 31. Giro del voto: ordine orario e antiorario, salto dei morti, partenza e verso casuali.
 32. Ruoli morti chiamati nel posto del loro ruolo, in ogni combinazione di vivi e morti.
+33. Ruoli vivi senza azioni chiamati lo stesso: stessa sequenza ogni notte.
 
 Quando cambi una regola, aggiungi o aggiorna uno scenario qui e lancia il comando di test.
 
 La UI multiplayer non ha test automatici: la verifica è manuale con narratore + più schede
 giocatore (vedi checklist). Per gli AI basta una stanza tutta artificiale (o mista): dopo
 "Inizia la notte" i passi devono chiudersi da soli e, aperto il voto, il tally deve
-arrivare a "Hanno votato tutti" senza toccare i telefoni. I passi dei ruoli morti li chiude
-comunque il narratore.
+arrivare a "Hanno votato tutti" senza toccare i telefoni. I passi dei ruoli morti o senza
+azioni li chiude comunque il narratore.
 
 ## 11. Convenzioni
 
@@ -608,6 +610,8 @@ Poi nel browser (narratore + almeno due schede giocatore):
 - Se l'Annullatore blocca qualcuno, il suo telefono mostra subito "Sei stato annullato!".
 - Dopo la morte di un ruolo notturno, la notte seguente il narratore vede "Simula l'azione
   del ruolo …" e "Azione simulata, prosegui".
+- Un Imputato che nessuno ha puntato viene chiamato lo stesso: il narratore vede "Simula
+  l'azione…" e il suo telefono "Non hai azioni da replicare questa notte.".
 - Un Copione che ha copiato un Lupo compare al narratore come "Copione diventato Lupo".
 - Nella fase di giorno di una stanza con AI vivi compare **La piazza**: attendi un commento
   spontaneo di un AI (5–11 s il primo), scrivi una domanda scegliendo "Chiedi a ..." e

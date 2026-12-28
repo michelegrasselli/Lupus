@@ -604,6 +604,8 @@ public sealed class StanzeService
                 return EsitoPasso.Fallito("Azione non trovata.");
             if (!StatoGiocatoreFactory.Autorizzato(giocatore, passo))
                 return EsitoPasso.Fallito("Non puoi compiere questa azione.");
+            if (passo.SenzaAzione)
+                return EsitoPasso.Fallito("Stanotte non hai azioni da fare: prosegue il narratore.");
             if (MotoreLupus.EAnnullato(p, giocatore))
                 return EsitoPasso.Fallito("Sei stato annullato: stanotte non puoi agire.");
             if (p.PassoCorrente?.Id != passo.Id)

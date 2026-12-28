@@ -111,7 +111,9 @@ public sealed record AzioneGiocatore(
     IReadOnlyList<GiocatorePubblico> Opzioni,
     bool PuoAgire,
     Potere Potere,
-    IReadOnlyList<string> CompagniPasso);
+    IReadOnlyList<string> CompagniPasso,
+    bool SenzaAzione,
+    Ruolo? RuoloChiamato);
 
 /// <summary>Un posto nel giro del voto.</summary>
 public sealed record TurnoVoto(string Id, string Nome, bool HaVotato, bool Corrente);
@@ -288,16 +290,19 @@ public static class StatoGiocatoreFactory
                 azioni.Add(new AzioneGiocatore(
                     passo.Id,
                     passo.Titolo,
-                    passo.Istruzione,
+                    // L'istruzione di un passo simulato è per il narratore.
+                    passo.SenzaAzione ? passo.NotaAttore ?? "" : passo.Istruzione,
                     IconaPasso(passo),
                     passo.Completato,
                     passo.RichiedeConferma,
                     passo.Saltato,
-                    passo.Risultato,
+                    passo.SenzaAzione ? null : passo.Risultato,
                     opzioni,
                     !passo.Completato && corrente?.Id == passo.Id,
                     passo.Potere,
-                    compagniPasso));
+                    compagniPasso,
+                    passo.SenzaAzione,
+                    passo.RuoloChiamato));
             }
         }
 

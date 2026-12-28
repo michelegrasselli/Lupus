@@ -24,6 +24,7 @@ var tests = new (string Nome, Action Test)[]
     ("Imputato: due Imputati usano insieme i poteri copiati", DueImputati),
     ("Ruoli morti: vengono comunque chiamati", RuoliMortiChiamati),
     ("Ruoli morti: chiamati al loro posto, non in fondo", OrdineChiamateConMorti),
+    ("Ruoli vivi senza azioni: chiamati lo stesso ogni notte", SenzaAzioneChiamati),
     ("Gufo: ballottaggio", GufoBallottaggio),
     ("Rogo: pareggio e secondo voto", PareggioAlRogo),
     ("Rogo: secondo voto in parità, nessuno al rogo", PareggioAncheAlSecondoVoto),
@@ -91,11 +92,11 @@ static void EseguiNotte(Partita p, Func<PassoNotte, string?> scelta)
         var passo = p.PassoCorrente;
         Require(passo != null, "Nessun passo corrente nonostante la notte non sia completa.");
 
-        // I ruoli morti si simulano senza bersaglio, quelli annullati si
+        // I ruoli morti o senza azioni si simulano senza bersaglio, quelli annullati si
         // chiudono con la sola conferma.
-        if (passo.AttoreMorto)
+        if (passo.DaSimulare)
         {
-            Require(MotoreLupus.EseguiPasso(p, passo.Id, null).Ok, "Il ruolo morto doveva essere simulabile.");
+            Require(MotoreLupus.EseguiPasso(p, passo.Id, null).Ok, "Il ruolo doveva essere simulabile.");
             continue;
         }
 
@@ -717,7 +718,7 @@ static void OrdineChiamateConMorti()
 
             // Tutti puntano l'Imputato quando possono, così anche lui agisce.
             var imputato = G(p, nameof(Ruolo.Imputato)).Id;
-            var bersaglio = passo.AttoreMorto ? null
+            var bersaglio = passo.DaSimulare ? null
                 : passo.OpzioniIds.Contains(imputato) && passo.Potere != Potere.Annullatore ? imputato
                 : passo.OpzioniIds.Last();
             var esito = MotoreLupus.EseguiPasso(p, passo.Id, bersaglio);
@@ -725,12 +726,81 @@ static void OrdineChiamateConMorti()
             if (!passo.Completato) MotoreLupus.ConfermaRisultato(p, passo.Id);
         }
 
-        // Il Becchino vivo senza morti non ha nulla da fare: è l'unica assenza.
-        var attesi = ordine.Select(r => r.ToString())
-            .Where(n => n != nameof(Ruolo.Becchino) || maschera != 0);
-        Require(chiamati.SequenceEqual(attesi),
+        Require(chiamati.SequenceEqual(ordine.Select(r => r.ToString())),
             $"Ordine alterato dai morti: {string.Join(", ", chiamati)}.");
     }
+}
+
+/// <summary>
+/// Chi è vivo ma non ha nulla da fare viene chiamato comunque: la sequenza
+/// delle chiamate deve essere identica ogni notte, vivi o morti.
+/// </summary>
+static void SenzaAzioneChiamati()
+{
+    var p = Crea(
+        ("Lupo", Ruolo.Lupo),
+        ("Cacciatore", Ruolo.Cacciatore),
+        ("Becchino", Ruolo.Becchino),
+        ("Imputato", Ruolo.Imputato),
+        ("Copione", Ruolo.Copione),
+        ("Anna", Ruolo.Contadino),
+        ("Bruno", Ruolo.Contadino),
+        ("Carla", Ruolo.Contadino),
+        ("Dario", Ruolo.Contadino),
+        ("Elena", Ruolo.Contadino));
+    var ordine = new[] { "Cacciatore", "Lupo", "Becchino", "Imputato", "Copione" };
+
+    PassoNotte Passo(string nome) => p.PassiNotte.Single(x => x.AttoreId == G(p, nome).Id);
+    void ControllaChiamate() => Require(
+        p.PassiNotte.Select(x => p.NomeDi(x.AttoreId)).SequenceEqual(ordine),
+        $"Notte {p.Turno}: chiamate {string.Join(", ", p.PassiNotte.Select(x => p.NomeDi(x.AttoreId)))}.");
+    void ControllaSenzaAzione(string nome)
+    {
+        var passo = Passo(nome);
+        Require(passo.SenzaAzione && !passo.AttoreMorto && passo.OpzioniIds.Count == 0,
+            $"{nome} non doveva avere azioni nella notte {p.Turno}.");
+        Require(passo.Istruzione.Contains("Simula l'azione") && passo.Istruzione.Contains("non fa azioni"),
+            "Il narratore deve leggere che va simulata l'azione.");
+        Require(!string.IsNullOrWhiteSpace(passo.NotaAttore), "Il giocatore deve sapere che non ha azioni.");
+    }
+    void Giornata(string condannato)
+    {
+        MotoreLupus.VaiAlGiorno(p);
+        MotoreLupus.ApriVoto(p);
+        Require(MotoreLupus.Vota(p, Nome(p, condannato)!).Ok, "Il rogo doveva riuscire.");
+        MotoreLupus.ProssimaNotte(p);
+        Notte(p);
+    }
+    string? Scelta(PassoNotte passo) => passo.Potere switch
+    {
+        Potere.Lupo => p.Turno == 1 ? Nome(p, "Anna") : Nome(p, "Bruno"),
+        Potere.Cacciatore => Nome(p, "Elena"),
+        Potere.Copione => Nome(p, "Dario"),
+        _ => null
+    };
+
+    Notte(p);
+    Require(!Passo("Becchino").Completato, "Il Becchino va chiamato anche senza morti.");
+    ControllaSenzaAzione("Becchino");
+    EseguiNotte(p, Scelta);
+    ControllaSenzaAzione("Imputato");
+    Require(Passo("Imputato").NotaAttore!.Contains("non hai azioni da replicare", StringComparison.OrdinalIgnoreCase),
+        "L'Imputato deve leggere che non ha azioni da replicare.");
+    ControllaChiamate();
+
+    // Seconda notte: il Cacciatore riposa e il Copione è ormai un Contadino.
+    Giornata("Carla");
+    ControllaSenzaAzione("Cacciatore");
+    ControllaSenzaAzione("Copione");
+    EseguiNotte(p, Scelta);
+    ControllaChiamate();
+
+    // Terza notte: Imputato e Copione trasformato sono morti, nulla cambia.
+    G(p, "Copione").Vivo = false;
+    Giornata("Imputato");
+    Require(Passo("Copione").AttoreMorto, "Il Copione trasformato e morto va simulato come morto.");
+    Require(Passo("Copione").Titolo.Contains("Copione ·"), "Va chiamato come Copione, non col ruolo copiato.");
+    ControllaChiamate();
 }
 
 static void AnnullatoSubito()

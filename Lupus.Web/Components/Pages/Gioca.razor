@@ -299,14 +299,14 @@ else
                     {
                         <div class="card action-card @(azione.PuoAgire ? "current" : "") @(azione.Completato ? "done" : "")">
                             <div class="stage-head">
-                                <div class="stage-icon">@if (stato.Ruolo is { } mioRuolo) { <IconaRuolo Ruolo="mioRuolo" /> }</div>
+                                <div class="stage-icon">@if ((azione.RuoloChiamato ?? stato.Ruolo) is { } mioRuolo) { <IconaRuolo Ruolo="mioRuolo" /> }</div>
                                 <div>
                                     <p class="eyebrow">
-                                        @(azione.Completato ? "Registrata" : azione.PuoAgire ? "Tocca a te" : "In attesa")
+                                        @(azione.SenzaAzione ? "Nessuna azione" : azione.Completato ? "Registrata" : azione.PuoAgire ? "Tocca a te" : "In attesa")
                                     </p>
                                     <h2>@azione.Titolo</h2>
                                     <p class="muted">@azione.Istruzione</p>
-                                    @if (azione.CompagniPasso.Count > 0 && azione.Potere != Potere.Lupo)
+                                    @if (azione.CompagniPasso.Count > 0 && !azione.SenzaAzione && azione.Potere != Potere.Lupo)
                                     {
                                         <p class="muted small action-target">
                                             Vi svegliate insieme a
@@ -325,7 +325,14 @@ else
                                 </div>
                             }
 
-                            @if (azione.RichiedeConferma && !azione.Completato && !string.IsNullOrWhiteSpace(azione.Risultato))
+                            @if (azione.SenzaAzione)
+                            {
+                                @if (!azione.Completato)
+                                {
+                                    <p class="muted small">Quando il narratore chiama questo ruolo comportati come sempre: non devi scegliere nulla.</p>
+                                }
+                            }
+                            else if (azione.RichiedeConferma && !azione.Completato && !string.IsNullOrWhiteSpace(azione.Risultato))
                             {
                                 <button type="button" class="btn btn-primary btn-block"
                                         @onclick="() => ConfermaAzione(azione)"

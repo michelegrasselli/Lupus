@@ -262,7 +262,7 @@ else
                                 <div class="stage-icon">
                                     @if (p.Giocatore(passo.AttoreId) is { } attorePasso)
                                     {
-                                        <IconaRuolo Ruolo="attorePasso.Ruolo" />
+                                        <IconaRuolo Ruolo="@(passo.RuoloChiamato ?? attorePasso.Ruolo)" />
                                     }
                                     else
                                     {
@@ -273,6 +273,7 @@ else
                                     <p class="eyebrow">
                                         @(passo.Tipo == TipoPasso.Capobranco ? "Elezioni"
                                             : passo.AttoreMorto ? "💀 Ruolo morto · da simulare"
+                                            : passo.SenzaAzione ? "🌙 Nessuna azione · da simulare"
                                             : passo.Annullato ? "🚫 Ruolo annullato"
                                             : "Azione notturna")
                                     </p>
@@ -281,10 +282,10 @@ else
                                 </div>
                             </div>
 
-                            @if (passo.AttoreMorto)
+                            @if (passo.DaSimulare)
                             {
                                 <div class="stage-actions">
-                                    <button type="button" class="btn btn-primary" @onclick="SimulaPassoMorto">
+                                    <button type="button" class="btn btn-primary" @onclick="SimulaPasso">
                                         Azione simulata, prosegui
                                     </button>
                                 </div>
@@ -1299,6 +1300,7 @@ else
         if (P == null) return "Tocca a ?";
         if (passo.Tipo == TipoPasso.Capobranco) return "Toccano a tutti i lupi";
         if (passo.AttoreMorto) return $"Da simulare: {NomiAttoriPasso(passo)} non c'è più";
+        if (passo.SenzaAzione) return $"Da simulare: {NomiAttoriPasso(passo)} non ha azioni";
         if (passo.Potere == Potere.Lupo) return "Tocca al branco";
         return $"Tocca a {NomiAttoriPasso(passo)}";
     }
@@ -1429,10 +1431,10 @@ else
         selezionatoId = null;
     }
 
-    /// <summary>Chiude la chiamata di un ruolo morto: non c'è bersaglio.</summary>
-    private async Task SimulaPassoMorto()
+    /// <summary>Chiude la chiamata di un ruolo morto o senza azioni: non c'è bersaglio.</summary>
+    private async Task SimulaPasso()
     {
-        if (P?.PassoCorrente is not { AttoreMorto: true } passo) return;
+        if (P?.PassoCorrente is not { DaSimulare: true } passo) return;
 
         selezionatoId = null;
         await EseguiHost(

@@ -184,7 +184,7 @@ raggiunge Kestrel su `localhost`.
 # Build dell'intera soluzione
 dotnet build Lupus.slnx
 
-# Test del motore di gioco (32 scenari)
+# Test del motore di gioco (33 scenari)
 dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
 ```
 
@@ -208,7 +208,9 @@ dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
    Veggente, o due Guardiani), si svegliano insieme, vedono un solo passo e puntano insieme
    un solo bersaglio, come fa il branco. I ruoli morti vengono chiamati lo stesso: il
    narratore legge «Simula l'azione del ruolo Veggente, che è morto…», finge di svegliarlo e
-   prosegue, così nessuno capisce chi è caduto. Chi viene **annullato** lo legge subito sul
+   prosegue, così nessuno capisce chi è caduto. Lo stesso vale per i vivi che quella notte non
+   hanno nulla da fare, come un Imputato che nessuno ha puntato: le chiamate sono identiche
+   ogni notte. Chi viene **annullato** lo legge subito sul
    telefono, prima ancora di essere chiamato, e quella notte non sceglie nulla.
 5. **Alba**: eventi pubblici e caduti. Il narratore decide se rivelare ai telefoni i ruoli
    dei morti (utile per il Becchino) con l'apposito interruttore.
@@ -319,7 +321,7 @@ non c'è e si passa direttamente al voto.
 Lupus.slnx
 ├── Lupus/              # vecchia app console (riferimento storico, invariata)
 ├── Lupus.Core/         # motore di gioco puro e serializzabile
-├── Lupus.Core.Tests/   # harness console con 32 scenari di regole
+├── Lupus.Core.Tests/   # harness console con 33 scenari di regole
 └── Lupus.Web/          # Blazor Server, UI italiana, stanze multiplayer
 ```
 

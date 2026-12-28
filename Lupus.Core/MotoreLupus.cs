@@ -56,6 +56,12 @@ public static class MotoreLupus
             if (!info.AzioneNotturna) continue;
 
             var attori = p.Giocatori.Where(g => g.Ruolo == info.Ruolo).ToList();
+
+            // Un Copione che ha già copiato ha cambiato ruolo, ma il Copione
+            // era in partita: se smettesse di essere chiamato si noterebbe.
+            var trasformati = attori.Count == 0;
+            if (trasformati)
+                attori = p.Giocatori.Where(g => g.RuoloIniziale == info.Ruolo).ToList();
             if (attori.Count == 0) continue;
 
             // Anche i ruoli morti vengono chiamati: il narratore ne simula
@@ -64,6 +70,15 @@ public static class MotoreLupus
             if (attori.All(a => !a.Vivo))
             {
                 AggiungiPassoMorto(p, attori, info);
+                continue;
+            }
+
+            if (trasformati)
+            {
+                p.PassiNotte.Add(PassoSenzaAzione(
+                    p, attori, info.Ruolo,
+                    "ha già copiato un ruolo",
+                    "Hai già copiato un ruolo: come Copione stanotte non hai azioni da fare."));
                 continue;
             }
 
@@ -151,12 +166,14 @@ public static class MotoreLupus
         if (passo.Completato)
             return EsitoPasso.Fallito("Questo passo è già stato completato.");
 
-        // Ruolo morto: il narratore ha finto la chiamata, non c'è bersaglio.
-        if (passo.AttoreMorto)
+        // Ruolo morto o senza azioni: il narratore ha finto la chiamata, non
+        // c'è bersaglio.
+        if (passo.DaSimulare)
         {
             passo.Completato = true;
             passo.Saltato = true;
-            passo.Risultato = $"{NomiGiocatori(p.AttoriDelPasso(passo))}: ruolo morto, azione simulata.";
+            passo.Risultato = $"{NomiGiocatori(p.AttoriDelPasso(passo))}: " +
+                              (passo.AttoreMorto ? "ruolo morto, azione simulata." : "nessuna azione, chiamata simulata.");
             AggiornaPassiImputato(p);
             return EsitoPasso.Successo();
         }
@@ -276,7 +293,7 @@ public static class MotoreLupus
     {
         foreach (var passo in p.PassiNotte)
         {
-            if (passo.Completato || passo.AttoreMorto || passo.Annullato) continue;
+            if (passo.Completato || passo.DaSimulare || passo.Annullato) continue;
             if (passo.Tipo != TipoPasso.Azione || passo.Potere == Potere.Annullatore) continue;
 
             var attori = (passo.Potere == Potere.Lupo ? p.LupiVivi : p.AttoriDelPasso(passo))
@@ -780,9 +797,10 @@ public static class MotoreLupus
 
         if (opzioni.Count == 0)
         {
-            p.PassiNotte.Add(PassoCompletato(
-                p, vivi, potere, priorita, titolo,
-                "Nessun bersaglio valido per questa notte.", TipoLog.Info));
+            p.PassiNotte.Add(PassoSenzaAzione(
+                p, vivi, vivi[0].Ruolo,
+                "nessun bersaglio valido",
+                "Stanotte non c'è nessun bersaglio valido: non hai azioni da fare."));
             return;
         }
 
@@ -814,9 +832,10 @@ public static class MotoreLupus
 
         if (opzioni.Count == 0)
         {
-            p.PassiNotte.Add(PassoCompletato(
-                p, vivi, Potere.Becchino, priorita, titolo,
-                "Non ci sono ancora morti di cui possiate sapere...", TipoLog.Info));
+            p.PassiNotte.Add(PassoSenzaAzione(
+                p, vivi, Ruolo.Becchino,
+                "non ci sono ancora morti da indagare",
+                "Non ci sono ancora morti da indagare: stanotte non hai azioni da fare."));
             return;
         }
 
@@ -848,9 +867,10 @@ public static class MotoreLupus
         if (vivi.Any(a => a.TrappolaInCooldown))
         {
             foreach (var a in vivi) a.TrappolaInCooldown = false;
-            p.PassiNotte.Add(PassoCompletato(
-                p, vivi, Potere.Cacciatore, priorita, TitoloPasso(vivi),
-                "Avete già piazzato una trappola la scorsa notte: stanotte riposate.", TipoLog.Info));
+            p.PassiNotte.Add(PassoSenzaAzione(
+                p, vivi, Ruolo.Cacciatore,
+                "ha piazzato la trappola la scorsa notte e riposa",
+                "Hai piazzato una trappola la scorsa notte: stanotte riposi e non hai azioni da fare."));
             return;
         }
 
@@ -872,9 +892,10 @@ public static class MotoreLupus
 
         if (opzioni.Count == 0)
         {
-            p.PassiNotte.Add(PassoCompletato(
-                p, vivi, potere, priorita, titolo,
-                "Nessun giocatore valido da copiare.", TipoLog.Info));
+            p.PassiNotte.Add(PassoSenzaAzione(
+                p, vivi, vivi[0].Ruolo,
+                "nessun giocatore da copiare",
+                "Non c'è nessun giocatore da copiare: stanotte non hai azioni da fare."));
             return;
         }
 
@@ -939,38 +960,38 @@ public static class MotoreLupus
 
             var titolo = $"⚖️ Imputato · {NomiGiocatori(attivi)}";
 
-            if (poteri.Count == 0)
+            foreach (var potere in poteri)
             {
-                nuovi.Add(PassoCompletato(
-                    p, attivi, Potere.Nessuno, 10, titolo,
-                    $"{NomiGiocatori(attivi)} non hanno poteri da usare stanotte.", TipoLog.Info));
-            }
-            else
-            {
-                foreach (var potere in poteri)
+                var opzioni = OpzioniPerPotere(p, attivi, potere);
+                if (opzioni.Count == 0)
                 {
-                    var opzioni = OpzioniPerPotere(p, attivi, potere);
-                    if (opzioni.Count == 0)
-                    {
-                        nuovi.Add(PassoCompletato(
-                            p, attivi, potere, 10, titolo,
-                            $"Nessun bersaglio valido per {EtichettaPotere(potere)}.", TipoLog.Info));
-                        continue;
-                    }
-
-                    nuovi.Add(new PassoNotte
-                    {
-                        Tipo = TipoPasso.Azione,
-                        Potere = potere,
-                        AttoreId = attivi[0].Id,
-                        AttoriIds = attivi.Select(a => a.Id).ToList(),
-                        Priorita = 10,
-                        Titolo = titolo,
-                        Istruzione = DescrizionePotere(potere),
-                        OpzioniIds = opzioni,
-                        RichiedeConferma = RichiedeConferma(potere)
-                    });
+                    nuovi.Add(PassoCompletato(
+                        p, attivi, potere, 10, titolo,
+                        $"Nessun bersaglio valido per {EtichettaPotere(potere)}.", TipoLog.Info));
+                    continue;
                 }
+
+                nuovi.Add(new PassoNotte
+                {
+                    Tipo = TipoPasso.Azione,
+                    Potere = potere,
+                    AttoreId = attivi[0].Id,
+                    AttoriIds = attivi.Select(a => a.Id).ToList(),
+                    Priorita = 10,
+                    Titolo = titolo,
+                    Istruzione = DescrizionePotere(potere),
+                    OpzioniIds = opzioni,
+                    RichiedeConferma = RichiedeConferma(potere)
+                });
+            }
+
+            // Nulla da replicare: l'Imputato va chiamato lo stesso.
+            if (nuovi.All(x => x.Completato))
+            {
+                nuovi.Add(PassoSenzaAzione(
+                    p, attivi, Ruolo.Imputato,
+                    "nessuna azione da replicare",
+                    "Non hai azioni da replicare questa notte."));
             }
         }
 
@@ -989,10 +1010,6 @@ public static class MotoreLupus
     /// </summary>
     private static void AggiungiPassoMorto(Partita p, IReadOnlyList<Giocatore> morti, RuoloInfo info)
     {
-        var domanda = info.Ruolo == Ruolo.Imputato
-            ? "Quale potere copiato userai stanotte?"
-            : DescrizionePotere(PoterePerRuolo(info.Ruolo));
-
         p.PassiNotte.Add(new PassoNotte
         {
             Tipo = TipoPasso.Azione,
@@ -1000,11 +1017,49 @@ public static class MotoreLupus
             AttoreId = morti[0].Id,
             AttoriIds = morti.Select(g => g.Id).ToList(),
             Priorita = info.Priorita,
-            Titolo = TitoloPasso(morti),
+            Titolo = $"{info.Icona} {info.Nome} · {NomiGiocatori(morti)}",
             Istruzione = $"Simula l'azione del ruolo {info.Nome}, che è morto ({NomiGiocatori(morti)}): " +
-                         $"chiamalo ad alta voce come sempre, chiedi «{domanda}», aspetta qualche secondo e prosegui.",
+                         ComeSimulare(info.Ruolo),
+            RuoloChiamato = info.Ruolo,
             AttoreMorto = true
         });
+    }
+
+    /// <summary>
+    /// Passo di un ruolo vivo che stanotte non ha nulla da fare: come per i
+    /// ruoli morti il narratore lo chiama e ne simula l'azione, così le
+    /// chiamate sono le stesse ogni notte e non dicono chi è caduto.
+    /// </summary>
+    private static PassoNotte PassoSenzaAzione(
+        Partita p, IReadOnlyList<Giocatore> attori, Ruolo ruolo, string motivo, string notaAttore)
+    {
+        var info = Ruoli.Info(ruolo);
+        var vivi = attori.Where(g => g.Vivo).ToList();
+        p.AggiungiLog($"{info.Nome} ({NomiGiocatori(vivi)}): {motivo}, stanotte non fa azioni.", TipoLog.Info);
+
+        return new PassoNotte
+        {
+            Tipo = TipoPasso.Azione,
+            Potere = ruolo == Ruolo.Imputato ? Potere.Nessuno : PoterePerRuolo(ruolo),
+            AttoreId = vivi[0].Id,
+            AttoriIds = vivi.Select(g => g.Id).ToList(),
+            Priorita = info.Priorita,
+            Titolo = $"{info.Icona} {info.Nome} · {NomiGiocatori(vivi)}",
+            Istruzione = $"Simula l'azione del ruolo {info.Nome}, che stanotte non fa azioni " +
+                         $"({NomiGiocatori(vivi)}: {motivo}): " + ComeSimulare(ruolo),
+            NotaAttore = notaAttore,
+            RuoloChiamato = ruolo,
+            SenzaAzione = true
+        };
+    }
+
+    private static string ComeSimulare(Ruolo ruolo)
+    {
+        var domanda = ruolo == Ruolo.Imputato
+            ? "Quale potere copiato userai stanotte?"
+            : DescrizionePotere(PoterePerRuolo(ruolo));
+
+        return $"chiamalo ad alta voce come sempre, chiedi «{domanda}», aspetta qualche secondo e prosegui.";
     }
 
     private static PassoNotte PassoCompletato(

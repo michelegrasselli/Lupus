@@ -125,6 +125,26 @@ public sealed class PassoNotte
     public bool AttoreMorto { get; set; }
 
     /// <summary>
+    /// Il ruolo è vivo ma stanotte non ha nulla da fare (Imputato senza poteri
+    /// da replicare, Cacciatore a riposo, Becchino senza morti, Copione che ha
+    /// già copiato). Viene chiamato lo stesso e il narratore ne simula
+    /// l'azione: altrimenti solo i ruoli morti sarebbero chiamati ogni notte.
+    /// </summary>
+    public bool SenzaAzione { get; set; }
+
+    /// <summary>Il testo per il telefono di chi non ha azioni stanotte.</summary>
+    public string? NotaAttore { get; set; }
+
+    /// <summary>
+    /// Il ruolo chiamato da un passo simulato: un Copione già trasformato
+    /// viene chiamato come Copione anche se il suo ruolo è cambiato.
+    /// </summary>
+    public Ruolo? RuoloChiamato { get; set; }
+
+    /// <summary>Il narratore finge la chiamata: non c'è un bersaglio.</summary>
+    public bool DaSimulare => AttoreMorto || SenzaAzione;
+
+    /// <summary>
     /// Tutti gli attori del passo sono stati annullati: il ruolo viene
     /// chiamato, ma non può scegliere un bersaglio. Il passo si chiude con
     /// una semplice conferma.
