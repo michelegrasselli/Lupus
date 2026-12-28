@@ -16,7 +16,7 @@ Stato attuale:
 - **Narratore regista**: crea la stanza, avvia la partita, vede tutto, può sostituirsi a un
   giocatore e decide quando rivelare i ruoli dei morti.
 - **Giocatori dal telefono**: ruolo privato, azioni notturne, voto
-  del rogo e ballottaggio con conteggio in tempo reale.
+  del rogo e ballottaggio a giro, uno alla volta, con voti visibili a tutti in diretta.
 - **Giocatori AI**: posti affidati al server che giocano come persone (azioni notturne,
   conferme, voto, ballottaggio) usando solo la vista filtrata del proprio ruolo.
 - **Chat diurna "La piazza"**: se c'è almeno un AI vivo, durante il giorno gli AI commentano
@@ -50,7 +50,7 @@ Esegui dalla root `C:\Users\miche\Desktop\PROGETTI_AI\Lupus`.
 # Build dell'intera soluzione
 dotnet build Lupus.slnx
 
-# Test del motore (harness console, 29 scenari)
+# Test del motore (harness console, 31 scenari)
 dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
 
 # Avvio web (profilo HTTP, senza certificati)
@@ -147,6 +147,7 @@ come ANSI e storpierebbe le lettere accentate.
 | `Modelli.cs` | Enum `FasePartita`, `EsitoPartita`, `TipoLog`, `TipoPasso`, `Potere`; classi `PassoNotte`/`AzioneNotte` (con `AttoriIds` per i ruoli duplicati), `VoceLog`, `EventoNotte`, `RisultatoNotte`, `EsitoPasso`. |
 | `MotoreLupus.cs` | Tutte le transizioni di stato e le regole notturne/di voto. Unica fonte di verità. |
 | `CreazionePartita.cs` | Validazione configurazione, creazione giocatori, assegnazione casuale dei ruoli (o esplicita da una mappa nome→ruolo). |
+| `GiroVoto.cs` | Ordine del voto: vivo di partenza e verso casuali, poi in cerchio secondo `Partita.Giocatori` saltando i morti. |
 | `Preset.cs` | 5 preset storici (Rapida 6, Classica 8, Villaggio 10, Caos 14, Completa 18): restano come API del motore, ma la Home non li usa più. |
 | `Serializzazione.cs` | JSON con enum come stringhe, wrapper `SalvataggioPartita`, deserializzazione tollerante. |
 
@@ -156,25 +157,30 @@ come ANSI e storpierebbe le lettere accentate.
 | --- | --- |
 | `Program.cs` | Registra Razor Components, `StanzeService` e `GiocatoriAi` (singleton), `AiWorker` (hosted service), `ReteHelper` (singleton), `LinkAccesso` (scoped), `ArchivioPartita`/`ArchivioSessioni` (scoped); `UseForwardedHeaders` per il tunnel; static assets; interactive server. |
 | `Components/App.razor` | HTML base italiano, `prerender: false`, CSS, script `lupus.js`. |
-| `Components/Pages/Home.razor` | Crea una stanza partendo da zero posti: numero di giocatori, composizione dei ruoli con +/−, nomi con toggle 👤/🤖. Entra con codice, riprende le sessioni, importa un JSON. |
+| `Components/Pages/Home.razor` | Crea una stanza partendo da zero posti: numero di giocatori, composizione dei ruoli con +/−, nomi in riquadri disposti in cerchio con toggle 👤/🤖. Entra con codice, riprende le sessioni, importa un JSON. |
 | `Components/Pages/Entra.razor` | `/entra` e `/entra/{Codice}`: inserimento codice, elenco posti, reclamo del posto, rientro, "Dimentica". |
 | `Components/Pages/Gioca.razor` | `/gioca/{Codice}?t=...`: lobby, ruolo privato, azioni notturne, alba, discussione, voto, ballottaggio, esecuzione, finale. |
 | `Components/Pages/PartitaGioco.razor` | `/partita/{Codice}?h=...`: dashboard narratore, lobby e link, passi notte, alba, voto live, ballottaggio, rogo, finale, diario, timer, rivelazioni, chiusura stanza. |
 | `Components/Shared/PlayerPicker.razor` | Griglia di selezione con ruoli/fazioni: **solo per il narratore**. |
-| `Components/Shared/PlayerTargetPicker.razor` | Griglia di selezione senza ruoli né colori di fazione: **per i giocatori**. Con `MioId` marca il proprio posto come "tu" (serve al voto, dove si può scegliere anche se stessi). |
+| `Components/Shared/PlayerTargetPicker.razor` | Griglia di selezione senza ruoli né colori di fazione: **per i giocatori**. Riceve già la lista dei bersagli leciti (al voto non c'è mai se stessi). |
 | `Components/Shared/ChatLog.razor` | Log pubblico della piazza: messaggi, badge AI, orari, auto-scroll. Usato dal telefono e dal narratore. |
-| `Components/Shared/VoteTally.razor` | Conteggio voti con barre, elettori e non votanti. |
+| `Components/Shared/VotoLive.razor` | Voto in diretta per tutti: chi è di turno, ordine del giro e riquadri dei votati con i nomi di chi li ha votati. |
+| `Components/Shared/ChipRuolo.razor` | Ruolo di un giocatore **solo per il narratore**, con l'origine ("Copione diventato Lupo", da `Testi.RuoloConOrigine`). |
+| `Components/Shared/IconaRuolo.razor` | Ritratto SVG del ruolo (`wwwroot/img/ruoli/<ruolo>.svg`). |
+| `Components/Shared/Scena.razor` | Sfondo illustrato del villaggio; `DiNotte` attiva la palette notturna. |
 | `Components/Shared/TimerCountdown.razor` | Timer con preset, pausa/reset, beep a fine tempo, callback durata. |
 | `Services/Stanza.cs` | Stato stanza: posti/token, `Posto.IsAi`, `MemorieAi`, chat della piazza (`MessaggioChat`), `Avviata`, voti, esiti, flag di rivelazione, quaderni privati. |
 | `Services/StanzeService.cs` | Registro singleton: creazione (anche con indici dei posti AI), join, transizioni, azioni, voti, pareggi, `RiempiConAiAsync`, chat diurna, notifiche, pulizia 24h. |
 | `Services/GiocatoriAi.cs` | Cervello dei bot + `AiWorker`: legge la vista filtrata, sceglie bersagli, conferma i risultati, vota e gestisce la chat (commenti, domande, rifiuti, fiducia nelle informazioni umane) con attese casuali. |
 | `Services/StatoGiocatore.cs` | DTO e factory della vista giocatore: filtro privacy, azioni autorizzate, stato voto, info doppioni (`CopiaDaNome`, `CopiatoDaNomi`, `CompagniPasso`). |
+| `Services/CerchioPosti.cs` | Coordinate dei riquadri in cerchio (ellisse senza sovrapposizioni) per le tre larghezze della Home. |
 | `Services/ReteHelper.cs` | Rileva l'IPv4 LAN e costruisce gli URL `http://<ip>:5092/entra/<codice>` (fallback di rete locale). |
 | `Services/LinkAccesso.cs` | Costruisce il link da dare ai telefoni sull'origine della richiesta (`NavigationManager.BaseUri`): vale in LAN e dietro il tunnel. Espone anche il link di sola rete locale. |
 | `Services/ArchivioSessioni.cs` | Sessioni host/giocatore in `localStorage` (`lupus.sessioni.v1`). |
 | `Services/ArchivioPartita.cs` | Export/import JSON, download, conferma, copia negli appunti. |
 | `Services/Testi.cs` | Etichette italiane di fasi, vittorie e classi CSS. |
-| `wwwroot/app.css` | Tema scuro "notte", layout responsive, componenti narratore e telefono. |
+| `wwwroot/app.css` | Stile a fumetti con palette giorno/notte in variabili CSS, layout responsive, componenti narratore e telefono. |
+| `wwwroot/img/` | SVG originali: 18 ritratti dei ruoli, villaggio di giorno e di notte. |
 | `wwwroot/js/lupus.js` | `lupusStorage.save/load/remove/download/copy/beep/scrollLog`. |
 
 > **Nota sul nome della pagina**: il componente si chiama `PartitaGioco`, non `Partita`, per evitare che la classe generata `Lupus.Web.Components.Pages.Partita` oscuri `Lupus.Core.Partita` nel codice generato. La route resta `/partita/{Codice}`.
@@ -217,8 +223,8 @@ come ANSI e storpierebbe le lettere accentate.
 7. Nella fase `Giorno`, se c'è almeno un AI vivo, si apre **la piazza**: gli AI commentano
    da soli e rispondono alle domande; gli umani possono parlare e passare informazioni.
    Ogni AI valuta in privato se fidarsi. Senza AI vivi la chat resta chiusa.
-8. I telefoni e gli AI votano (`RegistraVotoAsync`, `RegistraVotoBallottaggioAsync`), il
-   narratore chiude (`ChiudiVotoAsync`/`ChiudiBallottaggioAsync`).
+8. I telefoni e gli AI votano a turno (`RegistraVotoAsync`, unico per rogo e ballottaggio;
+   il narratore può supplire con `RegistraVotoNarratoreAsync`), poi il narratore chiude (`ChiudiVotoAsync`/`ChiudiBallottaggioAsync`).
 9. In caso di pareggio al rogo si apre il **secondo voto** tra i più votati
    (`ApriBallottaggio`); se anche quello è in parità nessuno va al rogo (`SaltaRogo`).
    Se il Gufo ha aggiunto candidati si passa al ballottaggio (`ChiudiBallottaggioAsync`).
@@ -266,6 +272,9 @@ rivelerebbe il branco meglio di una confessione.
   `MotoreLupus.NotaNarratore`, che finisce solo nel diario del narratore. Vale per ogni nuovo
   potere: prima di scrivere `passo.Risultato`, chiedersi se quella frase è lecita per il
   ruolo che la legge.
+- I passi dei ruoli morti e la dicitura "Copione diventato …" sono **solo del narratore**:
+  il telefono non deve mai distinguere un passo simulato da uno vero.
+- `StatoGiocatore.Annullato` è visibile solo all'annullato stesso.
 - Il diario (`Partita.Log`) è **solo del narratore** e non viene mai serializzato verso il
   telefono.
 - `PlayerPicker` espone ruoli e accenti: usalo solo nel pannello narratore. Per i giocatori
@@ -286,14 +295,20 @@ esistente, autorizzazione, e `Partita.PassoCorrente?.Id == passoId`.
 
 ### Voto e pareggi
 
+- **Si vota uno alla volta**: all'apertura di ogni votazione (rogo, secondo voto,
+  ballottaggio del Gufo, import a voto aperto) `Stanza.SorteggiaGiro()` sceglie a caso un
+  vivo e un verso (`GiroVoto.Casuale`). Può votare solo `Stanza.VotanteCorrenteId`; il
+  server rifiuta i voti fuori turno. L'ordine è quello dei posti in cerchio nella Home.
 - `Stanza._voti` è `votanteId → bersaglioId`; un giocatore vota una sola volta.
-- **Si vota chiunque sia vivo**: la lista dei candidati è `Partita.Vivi` senza filtri di
-  ruolo o fazione, e include anche se stessi. Non esiste una regola speciale per il branco:
+- **Nessuno vota mai se stesso**, in nessuna votazione: `StatoGiocatoreFactory.CandidatiVoto`
+  toglie il votante e il server rifiuta comunque l'autovoto, anche se inserito dal narratore.
+- **Si vota qualunque altro vivo**: la lista è `Partita.Vivi` senza filtri di
+  ruolo o fazione, a parte se stessi. Non esiste una regola speciale per il branco:
   un lupo può votare un altro lupo (anche in chat, per non scoprirsi), e il server non
-  rifiuta il voto. Se la lista escludesse qualcuno, chi guarda il tally capirebbe qualcosa
+  rifiuta il voto. Se la lista escludesse altri, chi guarda il tally capirebbe qualcosa
   sulle alleanze.
-- Il voto è segreto finché il narratore non chiude: `StatoVoto.Conteggi` è vuoto durante il
-  voto aperto, tranne per il narratore che vede il tally live.
+- Il voto è **pubblico e in diretta**: `StatoVoto.Conteggi` è sempre valorizzato e
+  `VotoLive` lo mostra a tutti, con i nomi dei votanti sotto ogni votato.
 - `ChiudiVotoAsync` calcola i gruppi. Se il massimo è condiviso chiama
   `MotoreLupus.ApriBallottaggio` con i più votati (più gli eventuali gufati vivi): il
   **secondo voto** avviene solo tra loro. Se anche questo finisce in parità si chiama
@@ -323,7 +338,7 @@ NotteIntro → Notte → Alba → Giorno → Voto → Ballottaggio → Esecuzion
 ```
 
 - `Avvia` imposta turno 1, `NotteIntro`, prepara la notte e assegna a caso il capobranco iniziale se manca.
-- `IniziaNotte` genera i `PassiNotte` in ordine di priorità. Se il capobranco è caduto o ha cambiato ruolo, ne viene scelto subito un altro a caso tra i Lupi vivi (non esiste più un passo di elezione manuale). I passi senza bersagli validi vengono creati già completati con un risultato informativo. Anche gli attori morti ricevono un passo segnaposto già chiuso (`AttoreMorto = true`): il numero e l'ordine delle chiamate non devono rivelare quali ruoli sono caduti. Gli attori vivi con lo stesso ruolo condividono un solo passo (`AttoriIds`), come il branco.
+- `IniziaNotte` genera i `PassiNotte` in ordine di priorità. Se il capobranco è caduto o ha cambiato ruolo, ne viene scelto subito un altro a caso tra i Lupi vivi (non esiste più un passo di elezione manuale). I passi senza bersagli validi vengono creati già completati con un risultato informativo. Anche i ruoli i cui attori sono tutti morti ricevono un passo (`AttoreMorto = true`), **aperto**: il narratore legge "Simula l'azione del ruolo X, che è morto…", finge la chiamata e lo chiude con `EseguiPasso(p, passoId, null)`. Numero, ordine e durata delle chiamate non devono rivelare quali ruoli sono caduti. Gli attori vivi con lo stesso ruolo condividono un solo passo (`AttoriIds`), come il branco.
 - `EseguiPasso(partita, passoId, bersaglioId)` registra l'azione e calcola il risultato. Se `RichiedeConferma`, il passo resta non completato e la UI mostra il risultato con un pulsante di conferma; altrimenti si completa subito.
 - `ConfermaRisultato` completa un passo informativo che richiede conferma.
 - `RisolviNotte` applica morti, trappole, Kamikaze, Baby Lupo, Diavolo, Copioni e calcola il risultato dell'alba. Imposta `Fase = Alba` oppure `Finita` se c'è una vittoria.
@@ -343,7 +358,8 @@ NotteIntro → Notte → Alba → Giorno → Voto → Ballottaggio → Esecuzion
 - `Partita.PassoCorrente` è il primo passo non completato.
 - `Partita.NotteCompleta` è `PassiNotte.All(p => p.Completato)`.
 - I passi informativi già completati hanno `Saltato = true` e `Risultato` valorizzato. Il loro `Potere` deve essere quello reale del ruolo o `Potere.Nessuno`, mai il valore predefinito `Lupo`: altrimenti il diario del narratore li attribuisce al branco.
-- I passi segnaposto degli attori morti hanno `AttoreMorto = true`, `Completato = true` e `Saltato = true`; restano nel diario del narratore ma non vengono mostrati ai giocatori.
+- I passi dei ruoli morti hanno `AttoreMorto = true`, `Potere.Nessuno` e nascono con `Completato = false`: li chiude il narratore. Non vengono mostrati ai giocatori.
+- I passi annullati hanno `Annullato = true`, `Saltato = true`, `RichiedeConferma = true`, nessuna opzione e `Risultato` già valorizzato: si chiudono con `ConfermaRisultato` (narratore, "Ho capito" del telefono o AI). `EseguiPasso` li rifiuta.
 - I passi che richiedono conferma hanno `RichiedeConferma = true`; dopo `EseguiPasso` hanno `Risultato` ma `Completato = false`.
 - `PassoNotte.AttoriIds`/`AzioneNotte.AttoriIds` elencano tutti gli attori che agiscono insieme; `ElencoAttori()` restituisce la lista e, se è vuota (salvataggi vecchi), il solo `AttoreId`. Non leggere `AttoreId` per decidere chi può agire: usare `ElencoAttori()`.
 - La copia del Copione è registrata su `Giocatore.CopiaDaId`/`CopiaTurno` (per il Copione) e su `CopieSubite`/`CopiaRuolo` (per il copiato, con il turno della copia).
@@ -367,10 +383,10 @@ Le regole sono state portate dalla console, correggendo i bug evidenti. Le modif
 8. **Gufo**: il suo bersaglio finisce al ballottaggio del giorno successivo. Il ballottaggio avviene tra il giocatore votato e i giocatori segnati dal Gufo, non solo tra i gufati.
 9. **Cacciatore**: dopo aver piazzato una trappola, la notte successiva non può piazzarne un'altra (`TrappolaInCooldown`).
 10. **Sfigato**: appare CATTIVO alle indagini (Veggente/Becchino), ma non è un Lupo e non conta per la vittoria del branco.
-11. **Annullatore**: blocca il potere del bersaglio per la notte. I Lupi sono immuni se ci sono più lupi vivi (branco).
+11. **Annullatore**: blocca il potere del bersaglio per la notte. Appena agisce, il passo del bersaglio diventa `Annullato` e il telefono lo avvisa **subito** ("Sei stato annullato!"), senza fargli scegliere nulla. Se un altro attore dello stesso ruolo è libero, il passo resta suo. I Lupi sono immuni se ci sono più lupi vivi (branco).
 12. **Imputato**: copia i poteri di chi lo ha puntato quella notte e li usa subito. Se ci sono più Imputati vivi usano insieme **l'unione** dei poteri copiati da ciascuno: ogni potere genera un solo passo condiviso con tutti gli Imputati come attori. I passi dell'Imputato vengono generati solo dopo i passi con priorità inferiore a 10. Se copia il Lupo, il suo attacco può colpire anche un Lupo vero (il branco invece non può).
 13. **Vittoria**: Buoni se non restano lupi; Lupi se `lupi >= altri vivi`; Pareggio se non resta nessuno; Diavolo se sbranato e votato nello stesso turno.
-14. **Ruoli morti**: ogni ruolo notturno viene chiamato anche se il suo attore è morto. Il passo è un segnaposto già completato che non produce azioni, così i vivi non possono dedurre quali personaggi sono caduti dal numero o dall'ordine delle chiamate. Il branco resta una chiamata unica: i lupi morti non alterano la chiamata del branco.
+14. **Ruoli morti**: ogni ruolo notturno viene chiamato anche se il suo attore è morto. Il passo non produce azioni: il narratore ne simula la chiamata e prosegue, così i vivi non possono dedurre quali personaggi sono caduti dal numero o dall'ordine delle chiamate. Il branco resta una chiamata unica: i lupi morti non alterano la chiamata del branco.
 15. **Pareggio al rogo**: se due o più giocatori hanno lo stesso numero massimo di voti si apre un secondo voto solo tra loro (più gli eventuali gufati vivi). Se anche il secondo voto è in parità nessuno va al rogo e si passa all'esecuzione vuota. Il narratore può in ogni caso forzare o saltare il rogo.
 
 Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
@@ -380,7 +396,10 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 ### `Home.razor` (creazione stanza)
 
 - Numero giocatori, composizione dei ruoli e nomi.
-- Ogni riga dei nomi ha il toggle **👤 Umano / 🤖 AI**: gli indici dei posti AI vengono
+- I nomi stanno in riquadri **in cerchio** (`CerchioPosti`), uno per giocatore in senso
+  orario: è la disposizione al tavolo e l'ordine del giro di voto. Tre layout scelti con
+  container query; nei posti stretti il toggle mostra solo l'icona.
+- Ogni riquadro ha il toggle **👤 Umano / 🤖 AI**: gli indici dei posti AI vengono
   passati a `Stanze.Crea(..., postiAi)`.
 - Il riepilogo mostra quanti posti sono umani e quanti AI.
 - Entra con codice, riprende le sessioni, importa un JSON.
@@ -391,13 +410,15 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 - **Timeline** delle fasi con stato `done/current/todo`.
 - **Lobby**: link per i telefoni, posti occupati, "Libera" per un posto, "RiempiConAi" con
   **🤖 AI** su un posto libero, "Rendi umano" per un posto AI, "Avvia la partita".
-- **Notte**: passo corrente, picker con ruoli, risultato con conferma, log dei passi,
+- **Notte**: passo corrente, picker con ruoli, risultato con conferma, ruoli morti da
+  simulare ("Azione simulata, prosegui"), passi annullati, log dei passi,
   "Risolvi la notte" quando `NotteCompleta`.
 - **Alba**: eventi pubblici, caduti, gufati, eventi riservati, interruttore "Rivela i ruoli dei caduti".
 - **Giorno**: vivi, candidati del Gufo, "Apri il voto", e la chat **La piazza** (sola
   lettura) quando c'è almeno un AI vivo.
-- **Voto**: tally live, "Chiudi il voto", "Forza il rogo", "Salta il rogo".
-- **Ballottaggio**: candidati, tally live, "Forza il rogo", "Salta il rogo"; il titolo è
+- **Voto**: `VotoLive` con il giro, "Vota al posto di" chi è di turno, "Chiudi il voto",
+  "Forza il rogo", "Salta il rogo".
+- **Ballottaggio**: candidati, stesso pannello del voto, "Forza il rogo", "Salta il rogo"; il titolo è
   "Secondo voto" quando nasce da un pareggio (`BallottaggioDaPareggio`).
 - **Esecuzione**: ultimo rogo (o "Nessuno va al rogo"), interruttore "Rivela il ruolo del
   condannato" solo se c'è un condannato, "Cala la notte".
@@ -415,11 +436,13 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
   (copiato, solo dalla notte successiva alla copia e solo se il ruolo ha un potere notturno;
   per un ruolo passivo il riquadro non compare mai).
 - **Notte**: una card per ogni azione autorizzata, picker senza ruoli, risultato, conferma.
+  Se il giocatore è stato annullato vede subito la card "Sei stato annullato!".
   Se il passo è condiviso con altri attori, la card dice con chi ci si sveglia.
 - **Alba**: eventi pubblici, caduti (ruolo solo se rivelato), gufati.
 - **Giorno**: vivi, candidati e, se c'è almeno un AI vivo, la chat **La piazza**: log
   pubblico, menu "Tutti / Chiedi a <AI>", input e invio. I morti leggono ma non scrivono.
-- **Voto/Ballottaggio**: picker, voto segreto, avanzamento, esito e tally a chiusura.
+- **Voto/Ballottaggio**: `VotoLive` sempre visibile; il picker (senza se stessi) compare
+  solo quando tocca a lui.
   Il secondo voto (pareggio al rogo) è etichettato come tale.
 - **Esecuzione**: condannato e ruolo se rivelato.
 - **Finita**: vincitore, eventi, ruoli di tutti.
@@ -470,7 +493,7 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 
 ## 10. Test
 
-`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 29 scenari:
+`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 31 scenari:
 
 1. Protezione del Guardiano.
 2. Morte senza protezione.
@@ -487,7 +510,7 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 13. Copione diventato Guardiano: i due proteggono insieme la stessa persona.
 14. Copione 2: il doppione funziona allo stesso modo.
 15. Due Imputati usano insieme l'unione dei poteri copiati.
-16. Ruoli morti chiamati come segnaposto.
+16. Ruoli morti chiamati con un passo da simulare.
 17. Gufo e ballottaggio.
 18. Pareggio al rogo: secondo voto tra i più votati.
 19. Secondo voto in parità: nessuno al rogo.
@@ -501,18 +524,26 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 27. Validazione composizioni.
 28. Creazione con ruoli espliciti scelti dal narratore.
 29. Condizioni di vittoria.
+30. Annullato avvisato subito, senza poter agire.
+31. Giro del voto: ordine orario e antiorario, salto dei morti, partenza e verso casuali.
 
 Quando cambi una regola, aggiungi o aggiorna uno scenario qui e lancia il comando di test.
 
 La UI multiplayer non ha test automatici: la verifica è manuale con narratore + più schede
 giocatore (vedi checklist). Per gli AI basta una stanza tutta artificiale (o mista): dopo
 "Inizia la notte" i passi devono chiudersi da soli e, aperto il voto, il tally deve
-arrivare a `X / X hanno votato` senza toccare i telefoni.
+arrivare a "Hanno votato tutti" senza toccare i telefoni. I passi dei ruoli morti li chiude
+comunque il narratore.
 
 ## 11. Convenzioni
 
 - UI in **italiano**, tono da narratore di paese.
-- Tema scuro "notte", accento viola/blu, responsive per tablet e telefono.
+- Stile a fumetti da villaggio medievale: contorni d'inchiostro spessi, colori piatti,
+  intonaco, legno e terracotta. Due palette in variabili CSS: giorno (crema) e notte (blu),
+  scelta da `:root:has(.scena.notte)`. Usare le variabili, mai colori scritti a mano.
+- Le illustrazioni sono SVG originali del progetto. La cartella locale `StileGrafico/`
+  contiene solo riferimenti stock: non va versionata né copiata nell'app.
+- Responsive per tablet e telefono.
 - Nessuna dipendenza da Bootstrap o framework CSS.
 - Preferire classi CSS semantiche già presenti in `app.css`; aggiungerne di nuove solo se necessario.
 - Il motore non deve conoscere Blazor, JS, localStorage o HTTP.
@@ -571,7 +602,12 @@ Poi nel browser (narratore + almeno due schede giocatore):
 - Home → imposta numero giocatori, ruoli e nomi → "Crea la stanza" → codice e link visibili.
 - Metti almeno due righe su 🤖 AI e verifica che in lobby i posti siano già occupati e marcati AI; prova anche "RiempiConAi" su un posto libero e "Rendi umano".
 - In una stanza con AI, "Avvia la partita" → "Inizia la notte" → i passi degli AI si chiudono da soli (2–5 s ciascuno); la Veggente AI conferma il risultato senza intervento.
-- "Apri il voto" → i voti degli AI arrivano da soli fino a `X / X hanno votato`.
+- "Apri il voto" → si vota uno alla volta nell'ordine del giro; i voti degli AI arrivano da
+  soli quando tocca a loro, fino a "Hanno votato tutti".
+- Se l'Annullatore blocca qualcuno, il suo telefono mostra subito "Sei stato annullato!".
+- Dopo la morte di un ruolo notturno, la notte seguente il narratore vede "Simula l'azione
+  del ruolo …" e "Azione simulata, prosegui".
+- Un Copione che ha copiato un Lupo compare al narratore come "Copione diventato Lupo".
 - Nella fase di giorno di una stanza con AI vivi compare **La piazza**: attendi un commento
   spontaneo di un AI (5–11 s il primo), scrivi una domanda scegliendo "Chiedi a ..." e
   verifica che risponda o rifiuti con una motivazione; scrivi un'informazione pubblica con
@@ -584,9 +620,9 @@ Poi nel browser (narratore + almeno due schede giocatore):
 - "Inizia la notte" → il giocatore di turno agisce → il passo avanza per tutti.
 - Conferma un risultato informativo (Veggente) → il risultato compare nella card del telefono e poi sparisce: nessun quaderno.
 - "Risolvi la notte" → alba → "Vai alla discussione" → "Apri il voto".
-- Vota da due telefoni → il narratore vede il tally → "Chiudi il voto".
-- Nella scheda del voto la lista dei candidati contiene **tutti i vivi**, con "tu" sul proprio
-  posto: si può votare chiunque, anche se stessi.
+- Vota da due telefoni → tutti vedono i riquadri dei votati in diretta → "Chiudi il voto".
+- Nella scheda del voto la lista dei candidati contiene **tutti gli altri vivi**, mai se
+  stessi; chi non è di turno non può votare.
 - Copione che copia la Veggente: il Copione vede subito "Doppione di <nome>"; la Veggente
   non vede nulla fino alla notte successiva, poi compare "Il tuo ruolo ha un doppione".
   La notte dopo c'è **un** passo "🔮 Veggente · <nome1> e <nome2>" e i due hanno lo
@@ -596,7 +632,7 @@ Poi nel browser (narratore + almeno due schede giocatore):
 - Copione che copia un ruolo passivo (Contadino): il Copione vede "Doppione di <nome>" con
   il testo "non vi sveglierete insieme"; il copiato non vede **mai** il riquadro, né alla
   notte successiva né a partita finita.
-- Pareggio al rogo → secondo voto tra i più votati; se resta il pareggio nessuno va al rogo.
+- Pareggio al rogo → secondo voto, con un nuovo giro, tra i più votati; se resta il pareggio nessuno va al rogo.
 - "Salta il rogo" dal voto o dal ballottaggio → esecuzione vuota e "Cala la notte".
 - Ballottaggio del Gufo → candidati e rogo.
 - "Cala la notte" → secondo turno.

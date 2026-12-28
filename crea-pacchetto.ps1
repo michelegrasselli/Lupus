@@ -8,7 +8,7 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $pkg  = Join-Path $root 'Lupus-Installazione'
 $app  = Join-Path $pkg 'app'
 
-# --- icona: cielo notturno viola con luna crescente e stelle (stile del tema "notte")
+# --- icona: cielo notturno blu con luna crescente e stelle (stile a fumetti del villaggio di notte)
 function New-IconBitmap([int]$size) {
   $bmp = New-Object System.Drawing.Bitmap $size, $size, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
   $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -18,9 +18,9 @@ function New-IconBitmap([int]$size) {
   $s = $size / 256.0
   $rect = New-Object System.Drawing.RectangleF ([single](6 * $s)), ([single](6 * $s)), ([single](244 * $s)), ([single](244 * $s))
   $sky = New-Object System.Drawing.Drawing2D.LinearGradientBrush $rect, `
-    ([System.Drawing.Color]::FromArgb(255, 30, 27, 75)), ([System.Drawing.Color]::FromArgb(255, 91, 33, 182)), 60.0
+    ([System.Drawing.Color]::FromArgb(255, 22, 32, 58)), ([System.Drawing.Color]::FromArgb(255, 58, 98, 142)), 60.0
   $g.FillEllipse($sky, $rect)
-  $ring = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 167, 139, 250)), ([single][Math]::Max(6 * $s, 1.0))
+  $ring = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 36, 24, 18)), ([single][Math]::Max(12 * $s, 1.0))
   $g.DrawEllipse($ring, $rect)
   # luna crescente: disco chiaro meno un disco spostato
   $moon = New-Object System.Drawing.Drawing2D.GraphicsPath
@@ -29,9 +29,9 @@ function New-IconBitmap([int]$size) {
   $cut.AddEllipse([single](98 * $s), [single](30 * $s), [single](130 * $s), [single](130 * $s))
   $region = New-Object System.Drawing.Region $moon
   $region.Exclude($cut)
-  $g.FillRegion((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 254, 243, 199))), $region)
+  $g.FillRegion((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 246, 182, 60))), $region)
   if ($size -gt 24) {
-    $star = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 237, 233, 254))
+    $star = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 255, 244, 214))
     foreach ($st in @(@(178, 150, 11), @(196, 96, 7), @(150, 196, 8), @(84, 196, 6))) {
       $r = $st[2] * $s
       $g.FillEllipse($star, [single]($st[0] * $s - $r), [single]($st[1] * $s - $r), [single](2 * $r), [single](2 * $r))

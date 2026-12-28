@@ -18,9 +18,7 @@
                     <span class="player-option-name">@g.Nome</span>
                     @if (MostraRuoli)
                     {
-                        <span class="role-chip" style="--accent: @Ruoli.Info(g.Ruolo).Accento">
-                            @Ruoli.Info(g.Ruolo).Icona @Ruoli.Nome(g.Ruolo)
-                        </span>
+                        <ChipRuolo Giocatore="g" />
                     }
                     else if (!g.Vivo)
                     {

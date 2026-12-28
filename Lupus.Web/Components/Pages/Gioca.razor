@@ -7,6 +7,8 @@
 
 <PageTitle>Lupus · @TitoloPagina</PageTitle>
 
+<Scena Notte="@(stato is { Avviata: true } s && Scena.DiNotte(s.Fase, s.Esito))" />
+
 @if (caricamento)
 {
     <div class="loading-page player-loading">
@@ -44,7 +46,7 @@ else
     <div class="player-page">
         <header class="player-header">
             <div class="player-brand">
-                <span class="brand-mark" aria-hidden="true">🐺</span>
+                <span class="brand-mark"><IconaRuolo Ruolo="Ruolo.Lupo" /></span>
                 <div>
                     <p class="eyebrow">Stanza @stato.Codice</p>
                     <h1>@stato.Nome</h1>
@@ -121,7 +123,7 @@ else
             {
                 <section class="player-role-card" style="--accent: @info.Accento">
                     <div class="role-hero">
-                        <span class="role-hero-icon">@info.Icona</span>
+                        <span class="role-hero-icon"><IconaRuolo Ruolo="info.Ruolo" /></span>
                         <div>
                             <p class="eyebrow">Il tuo ruolo</p>
                             <h2>@info.Nome</h2>
@@ -250,7 +252,35 @@ else
             }
             else if (stato.Fase == FasePartita.Notte)
             {
-                @if (stato.Azioni.Count == 0)
+                @if (stato.Annullato)
+                {
+                    var daConfermare = stato.Azioni.FirstOrDefault(a => a.PuoAgire);
+                    <div class="card annullato-card" role="status">
+                        <div class="stage-head">
+                            <div class="stage-icon"><IconaRuolo Ruolo="Ruolo.Annullatore" /></div>
+                            <div>
+                                <p class="eyebrow">Notte @stato.Turno</p>
+                                <h2>Sei stato annullato!</h2>
+                                <p class="muted">
+                                    L'Annullatore ha bloccato il tuo potere: stanotte non puoi agire.
+                                    @if (stato.Azioni.Any(a => !a.Completato))
+                                    {
+                                        <text> Quando il narratore chiama il tuo ruolo, svegliati lo stesso senza dire nulla.</text>
+                                    }
+                                </p>
+                            </div>
+                        </div>
+                        @if (daConfermare != null)
+                        {
+                            <button type="button" class="btn btn-primary btn-block"
+                                    @onclick="() => ConfermaAzione(daConfermare)"
+                                    disabled="@operazioneInCorso">
+                                Ho capito, prosegui
+                            </button>
+                        }
+                    </div>
+                }
+                else if (stato.Azioni.Count == 0)
                 {
                     <div class="card player-wait-card">
                         <div class="stage-head">
@@ -269,7 +299,7 @@ else
                     {
                         <div class="card action-card @(azione.PuoAgire ? "current" : "") @(azione.Completato ? "done" : "")">
                             <div class="stage-head">
-                                <div class="stage-icon">@azione.Icona</div>
+                                <div class="stage-icon">@if (stato.Ruolo is { } mioRuolo) { <IconaRuolo Ruolo="mioRuolo" /> }</div>
                                 <div>
                                     <p class="eyebrow">
                                         @(azione.Completato ? "Registrata" : azione.PuoAgire ? "Tocca a te" : "In attesa")
@@ -475,43 +505,50 @@ else
                     </div>
                 }
             }
-            else if (stato.Fase == FasePartita.Voto && stato.Voto is { } voto)
+            else if (VotoInCorso is { } voto)
             {
+                var ballottaggio = stato.Fase == FasePartita.Ballottaggio;
+
                 <div class="card player-vote-card">
                     <div class="stage-head">
-                        <div class="stage-icon">🗳️</div>
+                        <div class="stage-icon">@(ballottaggio ? "⚖️" : "🔥")</div>
                         <div>
                             <p class="eyebrow">Turno @stato.Turno</p>
-                            <h2>Chi va al rogo?</h2>
+                            <h2>@(stato.SecondoVoto ? "Secondo voto" : ballottaggio ? "Ballottaggio" : "Chi va al rogo?")</h2>
                             <p class="muted">
-                                @if (voto.PuoVotare)
+                                @if (stato.SecondoVoto)
                                 {
-                                    <text>Scegli il tuo voto: chiunque è in ballo, anche tu.</text>
+                                    <text>Pareggio al rogo: si vota solo tra i più votati. Se resta il pareggio, nessuno va al rogo. </text>
                                 }
-                                else if (voto.HaVotato)
-                                {
-                                    <text>Hai già votato. Attendi la chiusura.</text>
-                                }
-                                else
-                                {
-                                    <text>Il voto è chiuso.</text>
-                                }
+                                Si vota uno alla volta, seguendo il cerchio. Nessuno può votare se stesso.
                             </p>
                         </div>
                     </div>
 
+                    @if (ballottaggio)
+                    {
+                        <div class="ballot-candidates">
+                            @foreach (var nome in stato.CandidatiBallottaggio)
+                            {
+                                <span class="candidate-chip">@nome</span>
+                            }
+                        </div>
+                    }
+
                     @if (voto.PuoVotare)
                     {
-                        <PlayerTargetPicker Giocatori="voto.Candidati"
-                                            MioId="@stato.GiocatoreId"
-                                            SelezionatoId="@votoScelto"
-                                            OnSeleziona="SelezionaVoto" />
+                        <div class="mio-turno">
+                            <h3>Tocca a te: chi voti?</h3>
+                            <PlayerTargetPicker Giocatori="voto.Candidati"
+                                                SelezionatoId="@votoScelto"
+                                                OnSeleziona="SelezionaVoto" />
 
-                        <button type="button" class="btn btn-primary btn-block"
-                                @onclick="Vota"
-                                disabled="@(votoScelto == null || operazioneInCorso)">
-                            Conferma il voto
-                        </button>
+                            <button type="button" class="btn btn-primary btn-block"
+                                    @onclick="Vota"
+                                    disabled="@(votoScelto == null || operazioneInCorso)">
+                                Conferma il voto
+                            </button>
+                        </div>
                     }
                     else if (voto.HaVotato)
                     {
@@ -521,128 +558,7 @@ else
                         </div>
                     }
 
-                    @if (voto.Chiuso)
-                    {
-                        @if (!string.IsNullOrWhiteSpace(voto.Esito))
-                        {
-                            <div class="vote-result">
-                                <strong>Esito</strong>
-                                <p>@voto.Esito</p>
-                            </div>
-                        }
-
-                        <VoteTally Conteggi="voto.Conteggi"
-                                   NonVotanti="voto.NonVotanti"
-                                   Votanti="@voto.Votanti"
-                                   Vivi="@voto.Vivi" />
-                    }
-                    else
-                    {
-                        <div class="vote-progress">
-                            <span>@voto.Votanti / @voto.Vivi hanno votato</span>
-                            <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="@voto.Vivi" aria-valuenow="@voto.Votanti">
-                                <div style="width: @Percentuale(voto.Votanti, voto.Vivi)%"></div>
-                            </div>
-                        </div>
-                        <p class="muted small">I voti restano segreti finché il narratore non chiude.</p>
-                    }
-                </div>
-            }
-            else if (stato.Fase == FasePartita.Ballottaggio && stato.Ballottaggio is { } ballottaggio)
-            {
-                var candidati = ballottaggio.Candidati;
-
-                <div class="card player-vote-card">
-                    <div class="stage-head">
-                        <div class="stage-icon">⚖️</div>
-                        <div>
-                            <p class="eyebrow">Turno @stato.Turno</p>
-                            <h2>@(stato.SecondoVoto ? "Secondo voto" : "Ballottaggio")</h2>
-                            <p class="muted">
-                                @if (stato.SecondoVoto && ballottaggio.PuoVotare)
-                                {
-                                    <text>Pareggio al rogo: scegli tra i più votati. Se resta il pareggio, nessuno va al rogo.</text>
-                                }
-                                else if (stato.SecondoVoto)
-                                {
-                                    <text>Pareggio al rogo: si vota di nuovo solo tra i più votati.</text>
-                                }
-                                else if (ballottaggio.PuoVotare)
-                                {
-                                    <text>Scegli tra i candidati.</text>
-                                }
-                                else if (ballottaggio.HaVotato)
-                                {
-                                    <text>Hai già votato. Attendi la chiusura.</text>
-                                }
-                                else
-                                {
-                                    <text>Il ballottaggio è chiuso.</text>
-                                }
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="ballot-candidates">
-                        @foreach (var candidato in ballottaggio.Candidati)
-                        {
-                            <span class="candidate-chip">@candidato.Nome</span>
-                        }
-                    </div>
-
-                    @if (ballottaggio.PuoVotare)
-                    {
-                        @if (candidati.Count == 0)
-                        {
-                            <p class="muted">Sei l'unico candidato: il narratore deciderà.</p>
-                        }
-                        else
-                        {
-                            <PlayerTargetPicker Giocatori="candidati"
-                                                MioId="@stato.GiocatoreId"
-                                                SelezionatoId="@ballottaggioScelto"
-                                                OnSeleziona="SelezionaBallottaggio" />
-
-                            <button type="button" class="btn btn-primary btn-block"
-                                    @onclick="VotaBallottaggio"
-                                    disabled="@(ballottaggioScelto == null || operazioneInCorso)">
-                                Conferma il voto
-                            </button>
-                        }
-                    }
-                    else if (ballottaggio.HaVotato)
-                    {
-                        <div class="action-result">
-                            <strong>Il tuo voto</strong>
-                            <p>@ballottaggio.MioVotoNome</p>
-                        </div>
-                    }
-
-                    @if (ballottaggio.Chiuso)
-                    {
-                        @if (!string.IsNullOrWhiteSpace(ballottaggio.Esito))
-                        {
-                            <div class="vote-result">
-                                <strong>Esito</strong>
-                                <p>@ballottaggio.Esito</p>
-                            </div>
-                        }
-
-                        <VoteTally Conteggi="ballottaggio.Conteggi"
-                                   NonVotanti="ballottaggio.NonVotanti"
-                                   Votanti="@ballottaggio.Votanti"
-                                   Vivi="@ballottaggio.Vivi" />
-                    }
-                    else
-                    {
-                        <div class="vote-progress">
-                            <span>@ballottaggio.Votanti / @ballottaggio.Vivi hanno votato</span>
-                            <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="@ballottaggio.Vivi" aria-valuenow="@ballottaggio.Votanti">
-                                <div style="width: @Percentuale(ballottaggio.Votanti, ballottaggio.Vivi)%"></div>
-                            </div>
-                        </div>
-                        <p class="muted small">I voti restano segreti finché il narratore non chiude.</p>
-                    }
+                    <VotoLive Voto="voto" MioId="@stato.GiocatoreId" />
                 </div>
             }
             else if (stato.Fase == FasePartita.Esecuzione)
@@ -716,11 +632,18 @@ else
     private string? avviso;
     private bool operazioneInCorso;
     private string? votoScelto;
-    private string? ballottaggioScelto;
     private string bozzaChat = "";
     private string? destinatarioChat;
     private FasePartita? fasePrecedente;
     private readonly Dictionary<string, string?> selezioni = new();
+
+    /// <summary>Votazione aperta in questa fase: rogo o ballottaggio.</summary>
+    private StatoVoto? VotoInCorso => stato?.Fase switch
+    {
+        FasePartita.Voto => stato.Voto,
+        FasePartita.Ballottaggio => stato.Ballottaggio,
+        _ => null
+    };
 
     private string TitoloPagina => stato == null
         ? "Partita"
@@ -818,7 +741,7 @@ else
         {
             fasePrecedente = stato.Fase;
             votoScelto = null;
-            ballottaggioScelto = null;
+            avviso = null;
             bozzaChat = "";
             destinatarioChat = null;
             selezioni.Clear();
@@ -846,12 +769,6 @@ else
     private void SelezionaVoto(string giocatoreId)
     {
         votoScelto = giocatoreId;
-        errore = null;
-    }
-
-    private void SelezionaBallottaggio(string giocatoreId)
-    {
-        ballottaggioScelto = giocatoreId;
         errore = null;
     }
 
@@ -941,34 +858,6 @@ else
         }
     }
 
-    private async Task VotaBallottaggio()
-    {
-        if (stanza == null || token == null || string.IsNullOrWhiteSpace(ballottaggioScelto)) return;
-
-        operazioneInCorso = true;
-        errore = null;
-
-        try
-        {
-            var esito = await Stanze.RegistraVotoBallottaggioAsync(stanza, token, ballottaggioScelto);
-            if (!esito.Ok)
-            {
-                errore = esito.Errore;
-            }
-            else
-            {
-                ballottaggioScelto = null;
-                avviso = "Voto registrato.";
-            }
-        }
-        finally
-        {
-            operazioneInCorso = false;
-            AggiornaStato();
-            StateHasChanged();
-        }
-    }
-
     private async Task Esci()
     {
         var conferma = await Archivio.ConfermaAsync(
@@ -986,9 +875,6 @@ else
 
     private static string Nomi(IEnumerable<GiocatorePubblico> giocatori) =>
         string.Join(", ", giocatori.Select(g => g.Nome));
-
-    private static int Percentuale(int valore, int totale) =>
-        totale <= 0 ? 0 : (int)Math.Round(100.0 * valore / totale);
 
     private string SegnapostoChat =>
         string.IsNullOrWhiteSpace(destinatarioChat)

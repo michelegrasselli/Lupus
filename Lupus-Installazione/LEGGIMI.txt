@@ -36,6 +36,9 @@ giocare da reti diverse, una connessione a internet.
      Si accende il server (finestra ridotta a icona) e si apre il browser
      su http://localhost:5092, la pagina del narratore. Crea la stanza:
      nella lobby trovi il link da dare ai telefoni.
+     I nomi si scrivono nei riquadri in cerchio: mettili nell'ordine in cui
+     siete seduti (senso orario), perché al rogo si vota a giro, uno alla
+     volta, partendo da un giocatore sorteggiato.
 
    Anche giocatori da fuori (4G)  ->  "Lupus in Tabula (online)"
      Si accendono il server e il tunnel Cloudflare (due finestre ridotte a

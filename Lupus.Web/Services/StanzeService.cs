@@ -96,6 +96,10 @@ public sealed class StanzeService
                 indice++;
             }
 
+            // Una partita importata a metà votazione riparte con un nuovo giro.
+            if (partita.Fase is FasePartita.Voto or FasePartita.Ballottaggio)
+                stanza.SorteggiaGiro();
+
             _stanze[codice] = stanza;
             _sottoscrittori[codice] = new List<Func<Task>>();
 
@@ -542,6 +546,7 @@ public sealed class StanzeService
 
             MotoreLupus.ApriVoto(stanza.Partita);
             stanza.AzzeraVoti();
+            stanza.SorteggiaGiro();
             stanza.UltimoAggiornamento = DateTime.Now;
         }
 
@@ -599,6 +604,8 @@ public sealed class StanzeService
                 return EsitoPasso.Fallito("Azione non trovata.");
             if (!StatoGiocatoreFactory.Autorizzato(giocatore, passo))
                 return EsitoPasso.Fallito("Non puoi compiere questa azione.");
+            if (MotoreLupus.EAnnullato(p, giocatore))
+                return EsitoPasso.Fallito("Sei stato annullato: stanotte non puoi agire.");
             if (p.PassoCorrente?.Id != passo.Id)
                 return EsitoPasso.Fallito("Non è ancora il tuo turno.");
 
@@ -637,6 +644,8 @@ public sealed class StanzeService
                 return EsitoPasso.Fallito("Azione non trovata.");
             if (!StatoGiocatoreFactory.Autorizzato(giocatore, passo))
                 return EsitoPasso.Fallito("Non puoi confermare questa azione.");
+            if (MotoreLupus.EAnnullato(p, giocatore) && !passo.Annullato)
+                return EsitoPasso.Fallito("Sei stato annullato: stanotte non puoi agire.");
             if (p.PassoCorrente?.Id != passo.Id)
                 return EsitoPasso.Fallito("Non è ancora il tuo turno.");
 
@@ -652,7 +661,7 @@ public sealed class StanzeService
         Stanza stanza,
         string hostToken,
         string passoId,
-        string bersaglioId)
+        string? bersaglioId)
     {
         if (!ValidaHost(stanza, hostToken))
             return EsitoPasso.Fallito("Token narratore non valido.");
@@ -724,34 +733,102 @@ public sealed class StanzeService
     // Voto del rogo
     // ---------------------------------------------------------------------
 
+    /// <summary>
+    /// Voto di un telefono (o di un AI), al rogo o al ballottaggio. Si vota
+    /// uno alla volta: passa solo il voto di chi è di turno nel giro.
+    /// </summary>
     public async Task<EsitoPasso> RegistraVotoAsync(Stanza stanza, string token, string bersaglioId)
     {
+        EsitoPasso esito;
+
         lock (_lock)
         {
             var giocatore = stanza.GiocatoreDi(token);
             if (giocatore == null)
                 return EsitoPasso.Fallito("Sessione non valida: rientra dalla stanza.");
 
-            var p = stanza.Partita;
-            if (p.Fase != FasePartita.Voto)
-                return EsitoPasso.Fallito("Non è il momento del voto.");
-            if (stanza.VotoChiuso)
-                return EsitoPasso.Fallito("Il voto è già chiuso.");
-            if (!giocatore.Vivo)
-                return EsitoPasso.Fallito("Sei fuori gioco: non puoi votare.");
-            if (stanza.HaVotato(giocatore.Id))
-                return EsitoPasso.Fallito("Hai già votato.");
-
-            var bersaglio = p.Giocatore(bersaglioId);
-            if (bersaglio == null || !bersaglio.Vivo)
-                return EsitoPasso.Fallito("Scegli un giocatore vivo.");
-
-            stanza.RegistraVoto(giocatore.Id, bersaglio.Id);
-            stanza.UltimoAggiornamento = DateTime.Now;
+            esito = RegistraVotoDi(stanza, giocatore, bersaglioId);
         }
 
-        await NotificaAsync(stanza.Codice);
+        if (esito.Ok)
+            await NotificaAsync(stanza.Codice);
+
+        return esito;
+    }
+
+    /// <summary>
+    /// Il narratore vota al posto del giocatore di turno: serve quando un
+    /// telefono è scarico o il posto non è stato reclamato, altrimenti il
+    /// giro resterebbe fermo.
+    /// </summary>
+    public async Task<EsitoPasso> RegistraVotoNarratoreAsync(
+        Stanza stanza,
+        string hostToken,
+        string votanteId,
+        string bersaglioId)
+    {
+        if (!ValidaHost(stanza, hostToken))
+            return EsitoPasso.Fallito("Token narratore non valido.");
+
+        EsitoPasso esito;
+
+        lock (_lock)
+        {
+            var votante = stanza.Partita.Giocatore(votanteId);
+            if (votante == null)
+                return EsitoPasso.Fallito("Giocatore non trovato.");
+
+            esito = RegistraVotoDi(stanza, votante, bersaglioId);
+        }
+
+        if (esito.Ok)
+            await NotificaAsync(stanza.Codice);
+
+        return esito;
+    }
+
+    /// <summary>Regole comuni a ogni voto. Va chiamato con il lock preso.</summary>
+    private static EsitoPasso RegistraVotoDi(Stanza stanza, Giocatore votante, string bersaglioId)
+    {
+        var p = stanza.Partita;
+        var ballottaggio = p.Fase == FasePartita.Ballottaggio;
+
+        if (p.Fase != FasePartita.Voto && !ballottaggio)
+            return EsitoPasso.Fallito("Non è il momento del voto.");
+        if (ballottaggio ? stanza.BallottaggioChiuso : stanza.VotoChiuso)
+            return EsitoPasso.Fallito("Il voto è già chiuso.");
+        if (!votante.Vivo)
+            return EsitoPasso.Fallito("Chi è fuori gioco non può votare.");
+        if (ballottaggio ? stanza.HaVotatoBallottaggio(votante.Id) : stanza.HaVotato(votante.Id))
+            return EsitoPasso.Fallito($"{votante.Nome} ha già votato.");
+        if (stanza.VotanteCorrenteId != votante.Id)
+            return EsitoPasso.Fallito($"Non è il turno di {votante.Nome}: adesso vota {p.NomeDi(stanza.VotanteCorrenteId)}.");
+        if (bersaglioId == votante.Id)
+            return EsitoPasso.Fallito("Nessuno può votare se stesso.");
+
+        var bersaglio = p.Giocatore(bersaglioId);
+        if (bersaglio == null || !bersaglio.Vivo)
+            return EsitoPasso.Fallito("Scegli un giocatore vivo.");
+        if (ballottaggio && !p.BallottaggioIds.Contains(bersaglio.Id))
+            return EsitoPasso.Fallito("Scegli uno dei candidati al ballottaggio.");
+
+        if (ballottaggio)
+            stanza.RegistraVotoBallottaggio(votante.Id, bersaglio.Id);
+        else
+            stanza.RegistraVoto(votante.Id, bersaglio.Id);
+
+        p.AggiungiLog($"{votante.Nome} vota {bersaglio.Nome}.", TipoLog.Voto);
+        stanza.UltimoAggiornamento = DateTime.Now;
         return EsitoPasso.Successo();
+    }
+
+    /// <summary>Stato pubblico della votazione in corso, per il narratore.</summary>
+    public StatoVoto? VotoLive(Stanza stanza)
+    {
+        lock (_lock)
+        {
+            return StatoGiocatoreFactory.CreaVotoLive(stanza);
+        }
     }
 
     public async Task<RisultatoChiusura> ChiudiVotoAsync(
@@ -815,6 +892,7 @@ public sealed class StanzeService
 
                     stanza.VotoChiuso = true;
                     stanza.AzzeraVotiBallottaggio();
+                    stanza.SorteggiaGiro();
                     stanza.BallottaggioDaPareggio = true;
                     stanza.EsitoVoto =
                         $"Pareggio tra {string.Join(", ", testa.Select(p.NomeDi))}: secondo voto tra "
@@ -879,42 +957,6 @@ public sealed class StanzeService
 
         await NotificaAsync(stanza.Codice);
         return risultato;
-    }
-
-    public async Task<EsitoPasso> RegistraVotoBallottaggioAsync(
-        Stanza stanza,
-        string token,
-        string bersaglioId)
-    {
-        lock (_lock)
-        {
-            var giocatore = stanza.GiocatoreDi(token);
-            if (giocatore == null)
-                return EsitoPasso.Fallito("Sessione non valida: rientra dalla stanza.");
-
-            var p = stanza.Partita;
-            if (p.Fase != FasePartita.Ballottaggio)
-                return EsitoPasso.Fallito("Non è il momento del ballottaggio.");
-            if (stanza.BallottaggioChiuso)
-                return EsitoPasso.Fallito("Il ballottaggio è già chiuso.");
-            if (!giocatore.Vivo)
-                return EsitoPasso.Fallito("Sei fuori gioco: non puoi votare.");
-            if (stanza.HaVotatoBallottaggio(giocatore.Id))
-                return EsitoPasso.Fallito("Hai già votato.");
-
-            if (!p.BallottaggioIds.Contains(bersaglioId))
-                return EsitoPasso.Fallito("Scegli uno dei candidati al ballottaggio.");
-
-            var bersaglio = p.Giocatore(bersaglioId);
-            if (bersaglio == null || !bersaglio.Vivo)
-                return EsitoPasso.Fallito("Il candidato non è più in vita.");
-
-            stanza.RegistraVotoBallottaggio(giocatore.Id, bersaglio.Id);
-            stanza.UltimoAggiornamento = DateTime.Now;
-        }
-
-        await NotificaAsync(stanza.Codice);
-        return EsitoPasso.Successo();
     }
 
     public async Task<RisultatoChiusura> ChiudiBallottaggioAsync(
@@ -1014,6 +1056,7 @@ public sealed class StanzeService
         if (p.Fase == FasePartita.Ballottaggio)
         {
             stanza.AzzeraVotiBallottaggio();
+            stanza.SorteggiaGiro();
             stanza.EsitoVoto =
                 $"{messaggio} Ballottaggio con {string.Join(", ", p.BallottaggioIds.Select(p.NomeDi))}.";
         }

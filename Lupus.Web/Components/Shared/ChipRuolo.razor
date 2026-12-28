@@ -1,0 +1,8 @@
+@* Etichetta del ruolo SOLO per il narratore: mostra anche cosa era prima chi ha cambiato ruolo. *@
+<span class="role-chip @(Giocatore.Trasformato ? "trasformato" : "")" style="--accent: @Ruoli.Info(Giocatore.Ruolo).Accento">
+    @Ruoli.Info(Giocatore.Ruolo).Icona @Testi.RuoloConOrigine(Giocatore)
+</span>
+
+@code {
+    [Parameter, EditorRequired] public Giocatore Giocatore { get; set; } = default!;
+}

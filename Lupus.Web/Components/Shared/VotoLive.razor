@@ -1,0 +1,71 @@
+@* Votazione in diretta, uguale per telefoni e narratore: chi è di turno, il giro e chi è stato votato da chi. *@
+<div class="voto-live">
+    @if (Voto.Aperto)
+    {
+        <div class="turno-voto @(ToccaAMe ? "mio" : "")" aria-live="polite">
+            <strong>
+                @if (Voto.CorrenteNome == null)
+                {
+                    <text>Hanno votato tutti</text>
+                }
+                else if (ToccaAMe)
+                {
+                    <text>Tocca a te votare</text>
+                }
+                else
+                {
+                    <text>Sta votando @Voto.CorrenteNome</text>
+                }
+            </strong>
+            <span>
+                @Voto.Votanti / @Voto.Vivi voti ·
+                @(Voto.Orario ? "↻ senso orario" : "↺ senso antiorario")
+            </span>
+        </div>
+
+        <ol class="giro-voto" aria-label="Ordine di voto">
+            @foreach (var turno in Voto.Giro)
+            {
+                <li @key="turno.Id" class="@(turno.Corrente ? "corrente" : turno.HaVotato ? "fatto" : "")">
+                    @turno.Nome@(turno.Id == MioId ? " (tu)" : "")
+                </li>
+            }
+        </ol>
+    }
+
+    @if (Voto.Conteggi.Count == 0)
+    {
+        <p class="empty-state">Nessuno è ancora stato votato.</p>
+    }
+    else
+    {
+        <div class="votati">
+            @foreach (var votato in Voto.Conteggi)
+            {
+                <div class="votato @(votato.Voti == Massimo ? "in-testa" : "")" @key="votato.Id">
+                    <div class="votato-nome">
+                        <strong>@votato.Nome@(votato.Id == MioId ? " (tu)" : "")</strong>
+                        <span class="votato-voti" title="Voti ricevuti">@votato.Voti</span>
+                    </div>
+                    <p class="votato-label">Votato da</p>
+                    <ul>
+                        @foreach (var elettore in votato.Elettori)
+                        {
+                            <li>@elettore</li>
+                        }
+                    </ul>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public StatoVoto Voto { get; set; } = default!;
+
+    /// <summary>Id di chi guarda; null per il narratore.</summary>
+    [Parameter] public string? MioId { get; set; }
+
+    private bool ToccaAMe => MioId != null && Voto.CorrenteId == MioId;
+    private int Massimo => Voto.Conteggi.Max(c => c.Voti);
+}

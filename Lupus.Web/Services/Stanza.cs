@@ -150,6 +150,41 @@ public sealed class Stanza
         }
     }
 
+    /// <summary>
+    /// Ordine con cui si vota in questa votazione (rogo o ballottaggio): si
+    /// parla uno alla volta, seguendo il cerchio dei vivi.
+    /// </summary>
+    public GiroVoto Giro { get; private set; } = GiroVoto.Vuoto;
+
+    /// <summary>Sorteggia chi inizia a votare e il verso di rotazione.</summary>
+    public void SorteggiaGiro()
+    {
+        Giro = GiroVoto.Casuale(Partita);
+        var primo = Partita.NomeDi(Giro.Ordine.FirstOrDefault());
+        Partita.AggiungiLog(
+            $"Inizia a votare {primo}, in senso {(Giro.Orario ? "orario" : "antiorario")}.",
+            TipoLog.Voto);
+    }
+
+    /// <summary>
+    /// Chi deve votare adesso: il primo del giro che non ha ancora votato.
+    /// Null quando il voto non è aperto o hanno votato tutti.
+    /// </summary>
+    public string? VotanteCorrenteId
+    {
+        get
+        {
+            var voti = Partita.Fase switch
+            {
+                FasePartita.Voto when !VotoChiuso => Voti,
+                FasePartita.Ballottaggio when !BallottaggioChiuso => VotiBallottaggio,
+                _ => null
+            };
+
+            return voti == null ? null : Giro.Ordine.FirstOrDefault(id => !voti.ContainsKey(id));
+        }
+    }
+
     public bool HaVotato(string giocatoreId)
     {
         lock (Sync) return _voti.ContainsKey(giocatoreId);

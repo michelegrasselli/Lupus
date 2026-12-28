@@ -117,11 +117,19 @@ public sealed class PassoNotte
     public bool Saltato { get; set; }
 
     /// <summary>
-    /// Passo segnaposto di un attore morto: viene creato e chiuso subito,
-    /// così l'elenco dei passi non rivela quali ruoli sono morti. Non va
-    /// mostrato ai giocatori.
+    /// Passo segnaposto di un ruolo i cui attori sono tutti morti: il
+    /// narratore lo chiama lo stesso e ne simula l'azione, così l'ordine
+    /// delle chiamate non rivela quali ruoli sono caduti. Non va mostrato ai
+    /// giocatori.
     /// </summary>
     public bool AttoreMorto { get; set; }
+
+    /// <summary>
+    /// Tutti gli attori del passo sono stati annullati: il ruolo viene
+    /// chiamato, ma non può scegliere un bersaglio. Il passo si chiude con
+    /// una semplice conferma.
+    /// </summary>
+    public bool Annullato { get; set; }
 
     public string? Risultato { get; set; }
 }

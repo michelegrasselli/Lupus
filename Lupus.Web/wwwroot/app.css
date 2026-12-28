@@ -1,30 +1,59 @@
 /* -------------------------------------------------------------------------
-   Lupus in Tabula · tema notturno
+   Lupus in Tabula · villaggio medievale a cartoni
+   Contorni spessi e tinte piatte, come i riferimenti in StileGrafico.
+   Due tavolozze: intonaco di giorno, blu lupo di notte (.scena.notte).
    ------------------------------------------------------------------------- */
 
 :root {
-    color-scheme: dark;
-    --bg: #08080f;
-    --bg-soft: #0d0d18;
-    --panel: rgba(20, 20, 34, 0.86);
-    --panel-solid: #141422;
-    --panel-2: #1b1b2d;
-    --panel-3: #222238;
-    --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.15);
-    --text: #eef0f8;
-    --muted: #9aa0b8;
-    --muted-2: #6f7590;
-    --accent: #8b7cf6;
-    --accent-2: #4aa3df;
-    --good: #4ade80;
-    --evil: #f87171;
-    --gold: #e0b15a;
-    --danger: #ef4444;
-    --radius: 18px;
-    --radius-sm: 12px;
-    --shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    color-scheme: light;
+    --ink: #2b1a12;
+    --bg: #7cc4ea;
+    --panel: #fff6e0;
+    --panel-solid: #fff6e0;
+    --panel-2: #fbe8c3;
+    --panel-3: #f6d999;
+    --border: rgba(43, 26, 18, 0.3);
+    --border-strong: rgba(43, 26, 18, 0.6);
+    --text: #2b1a12;
+    --muted: #65493a;
+    --muted-2: #7a5b49;
+    --brand: #c2501f;
+    --brand-dark: #8f3813;
+    --accent: var(--brand);
+    --accent-2: #2f6683;
+    --good: #2a7237;
+    --evil: #b3261e;
+    --gold: #8a5a08;
+    --thatch: #f4b63f;
+    --beam: #8a4f2b;
+    --radius: 14px;
+    --radius-sm: 10px;
+    --shadow: 0 5px 0 rgba(43, 26, 18, 0.45);
     --font: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-titoli: "Trebuchet MS", "Segoe UI", ui-rounded, system-ui, sans-serif;
+}
+
+:root:has(.scena.notte) {
+    color-scheme: dark;
+    --ink: #0b1122;
+    --bg: #101b38;
+    --panel: #22364d;
+    --panel-solid: #22364d;
+    --panel-2: #2d4661;
+    --panel-3: #3a5876;
+    --border: rgba(255, 237, 190, 0.2);
+    --border-strong: rgba(255, 237, 190, 0.42);
+    --text: #fff3d6;
+    --muted: #c5cfd6;
+    --muted-2: #a9b9c6;
+    --brand: #d9642c;
+    --brand-dark: #93390f;
+    --accent-2: #9fd3ee;
+    --good: #8fdc8f;
+    --evil: #ff9a85;
+    --gold: #ffcf66;
+    --beam: #5a3a2c;
+    --shadow: 0 5px 0 rgba(5, 8, 18, 0.6);
 }
 
 *,
@@ -43,12 +72,7 @@ body {
     min-height: 100vh;
     font-family: var(--font);
     color: var(--text);
-    background:
-        radial-gradient(1100px 600px at 8% -10%, rgba(139, 124, 246, 0.16), transparent 60%),
-        radial-gradient(900px 520px at 100% 0%, rgba(74, 163, 223, 0.1), transparent 55%),
-        radial-gradient(800px 520px at 50% 120%, rgba(224, 90, 90, 0.08), transparent 60%),
-        var(--bg);
-    background-attachment: fixed;
+    background: var(--bg);
     -webkit-font-smoothing: antialiased;
 }
 
@@ -95,7 +119,7 @@ label:focus-visible {
 }
 
 ::selection {
-    background: rgba(139, 124, 246, 0.4);
+    background: color-mix(in srgb, var(--brand) 40%, transparent);
     color: #fff;
 }
 
@@ -109,12 +133,12 @@ label:focus-visible {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
+    background: color-mix(in srgb, var(--text) 14%, transparent);
     border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.24);
+    background: color-mix(in srgb, var(--text) 24%, transparent);
 }
 
 /* -------------------------------------------------------------------------
@@ -212,34 +236,34 @@ label:focus-visible {
 }
 
 .btn-primary {
-    background: linear-gradient(135deg, #8b7cf6, #6366f1);
+    background: var(--brand);
     color: #fff;
-    box-shadow: 0 10px 28px rgba(99, 102, 241, 0.35);
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
 .btn-primary:hover:not(:disabled) {
-    box-shadow: 0 14px 34px rgba(99, 102, 241, 0.45);
+    box-shadow: 0 14px 34px color-mix(in srgb, var(--brand) 45%, transparent);
 }
 
 .btn-ghost {
     border-color: var(--border-strong);
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
     color: var(--text);
 }
 
 .btn-ghost:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.24);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    border-color: color-mix(in srgb, var(--text) 24%, transparent);
 }
 
 .btn-danger {
-    border-color: rgba(239, 68, 68, 0.35);
-    background: rgba(239, 68, 68, 0.12);
-    color: #fca5a5;
+    border-color: color-mix(in srgb, var(--evil) 35%, transparent);
+    background: color-mix(in srgb, var(--evil) 12%, transparent);
+    color: var(--evil);
 }
 
 .btn-danger:hover:not(:disabled) {
-    background: rgba(239, 68, 68, 0.2);
+    background: color-mix(in srgb, var(--evil) 20%, transparent);
 }
 
 .btn-sm {
@@ -259,7 +283,7 @@ label:focus-visible {
     padding: 0;
     border: 1px solid var(--border-strong);
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
     color: var(--text);
     font-size: 1rem;
     line-height: 1;
@@ -268,8 +292,8 @@ label:focus-visible {
 }
 
 .icon-btn:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.26);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    border-color: color-mix(in srgb, var(--text) 26%, transparent);
 }
 
 .icon-btn:disabled {
@@ -295,9 +319,9 @@ label:focus-visible {
 }
 
 .chip-active {
-    border-color: rgba(139, 124, 246, 0.5);
-    background: rgba(139, 124, 246, 0.16);
-    color: #d9d3ff;
+    border-color: color-mix(in srgb, var(--brand) 50%, transparent);
+    background: color-mix(in srgb, var(--brand) 16%, transparent);
+    color: var(--text);
 }
 
 .alert {
@@ -318,15 +342,15 @@ label:focus-visible {
 }
 
 .alert-error {
-    border-color: rgba(239, 68, 68, 0.3);
-    background: rgba(239, 68, 68, 0.1);
-    color: #fecaca;
+    border-color: color-mix(in srgb, var(--evil) 30%, transparent);
+    background: color-mix(in srgb, var(--evil) 10%, transparent);
+    color: var(--evil);
 }
 
 .alert-info {
-    border-color: rgba(74, 163, 223, 0.3);
-    background: rgba(74, 163, 223, 0.1);
-    color: #bfe3ff;
+    border-color: color-mix(in srgb, var(--accent-2) 30%, transparent);
+    background: color-mix(in srgb, var(--accent-2) 10%, transparent);
+    color: var(--accent-2);
 }
 
 .alert-close {
@@ -345,7 +369,7 @@ label:focus-visible {
 
 .alert-close:hover {
     opacity: 1;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
 /* -------------------------------------------------------------------------
@@ -358,8 +382,6 @@ label:focus-visible {
     border-radius: var(--radius);
     background: var(--panel);
     box-shadow: var(--shadow);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
     animation: fade-up 0.25s ease both;
 }
 
@@ -400,11 +422,11 @@ label:focus-visible {
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #8b7cf6, #6366f1);
+    background: var(--brand);
     color: #fff;
     font-size: 0.85rem;
     font-weight: 800;
-    box-shadow: 0 6px 18px rgba(99, 102, 241, 0.35);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
 /* -------------------------------------------------------------------------
@@ -429,9 +451,9 @@ label:focus-visible {
     border: 1px solid var(--border);
     border-radius: 24px;
     background:
-        radial-gradient(600px 260px at 0% 0%, rgba(139, 124, 246, 0.22), transparent 70%),
-        radial-gradient(500px 260px at 100% 100%, rgba(74, 163, 223, 0.12), transparent 70%),
-        rgba(16, 16, 28, 0.9);
+        radial-gradient(600px 260px at 0% 0%, color-mix(in srgb, var(--brand) 22%, transparent), transparent 70%),
+        radial-gradient(500px 260px at 100% 100%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 70%),
+        var(--panel);
     box-shadow: var(--shadow);
 }
 
@@ -443,7 +465,7 @@ label:focus-visible {
     width: 240px;
     height: 240px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(139, 124, 246, 0.22), transparent 68%);
+    background: radial-gradient(circle, color-mix(in srgb, var(--brand) 22%, transparent), transparent 68%);
     pointer-events: none;
 }
 
@@ -451,7 +473,7 @@ label:focus-visible {
     flex: 0 0 auto;
     font-size: clamp(48px, 8vw, 78px);
     line-height: 1;
-    filter: drop-shadow(0 10px 24px rgba(139, 124, 246, 0.4));
+    filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--brand) 40%, transparent));
 }
 
 .hero-copy {
@@ -486,7 +508,7 @@ label:focus-visible {
     padding: 12px 16px;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    background: rgba(255, 255, 255, 0.035);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
     text-align: center;
 }
 
@@ -501,46 +523,6 @@ label:focus-visible {
     font-size: 0.7rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-}
-
-.resume-banner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 18px;
-    padding: 14px 18px;
-    border: 1px solid rgba(224, 177, 90, 0.3);
-    border-radius: var(--radius);
-    background: linear-gradient(135deg, rgba(224, 177, 90, 0.12), rgba(224, 177, 90, 0.03));
-    animation: fade-up 0.25s ease both;
-}
-
-.resume-icon {
-    display: grid;
-    place-items: center;
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background: rgba(224, 177, 90, 0.16);
-    font-size: 1.2rem;
-}
-
-.resume-copy {
-    display: grid;
-    gap: 3px;
-    flex: 1 1 260px;
-}
-
-.resume-copy span {
-    color: var(--muted);
-    font-size: 0.82rem;
-}
-
-.resume-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
 }
 
 .setup-grid {
@@ -593,55 +575,6 @@ label:focus-visible {
     margin: 0;
 }
 
-.preset-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 10px;
-}
-
-.preset-card {
-    display: grid;
-    gap: 4px;
-    padding: 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--panel-2);
-    color: var(--text);
-    text-align: left;
-    cursor: pointer;
-    transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-}
-
-.preset-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--border-strong);
-}
-
-.preset-card strong {
-    font-size: 0.9rem;
-}
-
-.preset-card span {
-    color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 1.4;
-}
-
-.preset-card em {
-    color: var(--accent);
-    font-size: 0.72rem;
-    font-style: normal;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-}
-
-.preset-card.active {
-    border-color: rgba(139, 124, 246, 0.55);
-    background: linear-gradient(145deg, rgba(139, 124, 246, 0.2), rgba(139, 124, 246, 0.05));
-    box-shadow: 0 0 0 1px rgba(139, 124, 246, 0.25), 0 12px 28px rgba(99, 102, 241, 0.18);
-}
-
 .composition-total {
     flex: 0 0 auto;
     padding: 6px 12px;
@@ -652,12 +585,12 @@ label:focus-visible {
 }
 
 .composition-total.ok {
-    background: rgba(74, 222, 128, 0.13);
+    background: color-mix(in srgb, var(--good) 13%, transparent);
     color: var(--good);
 }
 
 .composition-total.ko {
-    background: rgba(248, 113, 113, 0.13);
+    background: color-mix(in srgb, var(--evil) 13%, transparent);
     color: var(--evil);
 }
 
@@ -734,12 +667,12 @@ label:focus-visible {
 }
 
 .alignment.good {
-    background: rgba(74, 222, 128, 0.13);
+    background: color-mix(in srgb, var(--good) 13%, transparent);
     color: var(--good);
 }
 
 .alignment.evil {
-    background: rgba(248, 113, 113, 0.13);
+    background: color-mix(in srgb, var(--evil) 13%, transparent);
     color: var(--evil);
 }
 
@@ -762,55 +695,6 @@ label:focus-visible {
     gap: 8px;
 }
 
-.names-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 10px;
-}
-
-.name-field {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--panel-2);
-    transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.name-field:focus-within {
-    border-color: rgba(139, 124, 246, 0.55);
-    background: rgba(139, 124, 246, 0.08);
-}
-
-.name-field > span {
-    min-width: 20px;
-    color: var(--muted-2);
-    font-size: 0.75rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-}
-
-.name-field input {
-    flex: 1;
-    min-width: 0;
-    padding: 4px 0;
-    border: 0;
-    background: transparent;
-    color: var(--text);
-    outline: none;
-}
-
-.name-field input::placeholder {
-    color: var(--muted-2);
-}
-
-.name-field.is-ai {
-    border-color: rgba(139, 124, 246, 0.45);
-    background: rgba(139, 124, 246, 0.09);
-}
-
 .ai-toggle {
     flex-shrink: 0;
     padding: 3px 8px;
@@ -826,14 +710,14 @@ label:focus-visible {
 }
 
 .ai-toggle:hover {
-    border-color: rgba(139, 124, 246, 0.55);
+    border-color: color-mix(in srgb, var(--brand) 55%, transparent);
     color: var(--text);
 }
 
 .ai-toggle.on {
-    border-color: rgba(139, 124, 246, 0.6);
-    background: rgba(139, 124, 246, 0.2);
-    color: #d9d3ff;
+    border-color: color-mix(in srgb, var(--brand) 60%, transparent);
+    background: color-mix(in srgb, var(--brand) 20%, transparent);
+    color: var(--text);
 }
 
 .toggle {
@@ -885,13 +769,13 @@ label:focus-visible {
 
 .bar-wolves {
     height: 100%;
-    background: linear-gradient(90deg, #ef4444, #b91c1c);
+    background: var(--evil);
     transition: width 0.3s ease;
 }
 
 .bar-others {
     height: 100%;
-    background: linear-gradient(90deg, #4ade80, #16a34a);
+    background: var(--good);
     transition: width 0.3s ease;
 }
 
@@ -904,15 +788,15 @@ label:focus-visible {
 }
 
 .validation.ok {
-    border: 1px solid rgba(74, 222, 128, 0.25);
-    background: rgba(74, 222, 128, 0.1);
-    color: #bbf7d0;
+    border: 1px solid color-mix(in srgb, var(--good) 25%, transparent);
+    background: color-mix(in srgb, var(--good) 10%, transparent);
+    color: var(--good);
 }
 
 .validation.ko {
-    border: 1px solid rgba(248, 113, 113, 0.25);
-    background: rgba(248, 113, 113, 0.1);
-    color: #fecaca;
+    border: 1px solid color-mix(in srgb, var(--evil) 25%, transparent);
+    background: color-mix(in srgb, var(--evil) 10%, transparent);
+    color: var(--evil);
 }
 
 .validation ul {
@@ -951,9 +835,9 @@ label:focus-visible {
     flex: 0 0 auto;
     width: 38px;
     height: 38px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--accent, #8b7cf6), color-mix(in srgb, var(--accent, #8b7cf6) 48%, #09090f));
+    background: linear-gradient(135deg, var(--accent, var(--brand)), color-mix(in srgb, var(--accent, var(--brand)) 78%, var(--ink)));
     color: #fff;
     font-size: 0.78rem;
     font-weight: 800;
@@ -992,9 +876,9 @@ label:focus-visible {
 }
 
 .player-option.selected {
-    border-color: rgba(139, 124, 246, 0.65);
-    background: linear-gradient(135deg, rgba(139, 124, 246, 0.22), rgba(139, 124, 246, 0.06));
-    box-shadow: 0 0 0 2px rgba(139, 124, 246, 0.18);
+    border-color: color-mix(in srgb, var(--brand) 65%, transparent);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 22%, transparent), color-mix(in srgb, var(--brand) 6%, transparent));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 18%, transparent);
 }
 
 .player-option.is-dead {
@@ -1027,8 +911,8 @@ label:focus-visible {
     padding: 1px 7px;
     overflow: hidden;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--accent, #8b7cf6) 16%, transparent);
-    color: color-mix(in srgb, var(--accent, #8b7cf6) 78%, #ffffff);
+    background: color-mix(in srgb, var(--accent, var(--brand)) 16%, transparent);
+    color: color-mix(in srgb, var(--accent, var(--brand)) 35%, var(--text));
     font-size: 0.69rem;
     font-weight: 600;
     line-height: 1.5;
@@ -1037,7 +921,7 @@ label:focus-visible {
 }
 
 .role-chip.muted {
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
     color: var(--muted);
 }
 
@@ -1060,8 +944,6 @@ label:focus-visible {
     border-radius: var(--radius);
     background: var(--panel);
     box-shadow: var(--shadow);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
 }
 
 .timer-head {
@@ -1088,12 +970,12 @@ label:focus-visible {
 }
 
 .timer-state.running {
-    background: rgba(74, 222, 128, 0.13);
+    background: color-mix(in srgb, var(--good) 13%, transparent);
     color: var(--good);
 }
 
 .timer-state.expired {
-    background: rgba(248, 113, 113, 0.13);
+    background: color-mix(in srgb, var(--evil) 13%, transparent);
     color: var(--evil);
 }
 
@@ -1104,7 +986,7 @@ label:focus-visible {
     letter-spacing: 0.04em;
     line-height: 1;
     text-align: center;
-    text-shadow: 0 8px 30px rgba(139, 124, 246, 0.25);
+    text-shadow: 0 8px 30px color-mix(in srgb, var(--brand) 25%, transparent);
 }
 
 .timer-display.urgent {
@@ -1122,7 +1004,7 @@ label:focus-visible {
 .timer-bar-fill {
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, #8b7cf6, #4aa3df);
+    background: var(--brand);
     transition: width 1s linear;
 }
 
@@ -1163,7 +1045,7 @@ label:focus-visible {
 }
 
 .timer-custom input:focus {
-    border-color: rgba(139, 124, 246, 0.55);
+    border-color: color-mix(in srgb, var(--brand) 55%, transparent);
 }
 
 .timer-custom .btn {
@@ -1192,10 +1074,8 @@ label:focus-visible {
     padding: 13px 18px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: rgba(16, 16, 28, 0.9);
+    background: var(--panel);
     box-shadow: var(--shadow);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
 }
 
 .game-brand {
@@ -1216,11 +1096,11 @@ label:focus-visible {
     flex: 0 0 auto;
     width: 44px;
     height: 44px;
-    border: 1px solid rgba(139, 124, 246, 0.28);
+    border: 1px solid color-mix(in srgb, var(--brand) 28%, transparent);
     border-radius: 14px;
-    background: linear-gradient(145deg, rgba(139, 124, 246, 0.22), rgba(139, 124, 246, 0.04));
+    background: linear-gradient(145deg, color-mix(in srgb, var(--brand) 22%, transparent), color-mix(in srgb, var(--brand) 4%, transparent));
     font-size: 1.4rem;
-    filter: drop-shadow(0 6px 14px rgba(139, 124, 246, 0.35));
+    filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--brand) 35%, transparent));
 }
 
 .game-brand h1 {
@@ -1262,14 +1142,14 @@ label:focus-visible {
 }
 
 .pill.good {
-    border-color: rgba(74, 222, 128, 0.25);
-    background: rgba(74, 222, 128, 0.1);
+    border-color: color-mix(in srgb, var(--good) 25%, transparent);
+    background: color-mix(in srgb, var(--good) 10%, transparent);
     color: var(--good);
 }
 
 .pill.evil {
-    border-color: rgba(248, 113, 113, 0.25);
-    background: rgba(248, 113, 113, 0.1);
+    border-color: color-mix(in srgb, var(--evil) 25%, transparent);
+    background: color-mix(in srgb, var(--evil) 10%, transparent);
     color: var(--evil);
 }
 
@@ -1322,14 +1202,14 @@ label:focus-visible {
 }
 
 .phase-step.current {
-    border-color: rgba(139, 124, 246, 0.35);
-    background: rgba(139, 124, 246, 0.14);
-    color: #dcd7ff;
-    box-shadow: 0 0 0 1px rgba(139, 124, 246, 0.1);
+    border-color: color-mix(in srgb, var(--brand) 35%, transparent);
+    background: color-mix(in srgb, var(--brand) 14%, transparent);
+    color: var(--text);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 10%, transparent);
 }
 
 .phase-step.current .phase-dot {
-    box-shadow: 0 0 10px rgba(139, 124, 246, 0.9);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--brand) 90%, transparent);
 }
 
 .game-grid {
@@ -1366,11 +1246,11 @@ label:focus-visible {
     flex: 0 0 auto;
     width: 54px;
     height: 54px;
-    border: 1px solid rgba(139, 124, 246, 0.2);
+    border: 1px solid color-mix(in srgb, var(--brand) 20%, transparent);
     border-radius: 16px;
-    background: linear-gradient(145deg, rgba(139, 124, 246, 0.18), rgba(139, 124, 246, 0.03));
+    background: linear-gradient(145deg, color-mix(in srgb, var(--brand) 18%, transparent), color-mix(in srgb, var(--brand) 3%, transparent));
     font-size: 1.75rem;
-    filter: drop-shadow(0 8px 18px rgba(139, 124, 246, 0.2));
+    filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--brand) 20%, transparent));
 }
 
 .stage-head h2 {
@@ -1412,7 +1292,7 @@ label:focus-visible {
     border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
     border-radius: 999px;
     background: color-mix(in srgb, var(--accent) 12%, transparent);
-    color: color-mix(in srgb, var(--accent) 80%, #ffffff);
+    color: color-mix(in srgb, var(--accent) 35%, var(--text));
     font-size: 0.76rem;
     font-weight: 600;
 }
@@ -1425,10 +1305,10 @@ label:focus-visible {
 .narrator-box {
     margin-top: 16px;
     padding: 12px 14px;
-    border: 1px dashed rgba(224, 177, 90, 0.35);
+    border: 1px dashed color-mix(in srgb, var(--gold) 35%, transparent);
     border-radius: var(--radius-sm);
-    background: rgba(224, 177, 90, 0.07);
-    color: #f3d9a7;
+    background: color-mix(in srgb, var(--gold) 7%, transparent);
+    color: var(--gold);
     font-size: 0.82rem;
     line-height: 1.55;
 }
@@ -1454,16 +1334,12 @@ label:focus-visible {
     gap: 6px;
     margin-top: 14px;
     padding: 11px 13px;
-    border: 1px solid rgba(139, 124, 246, 0.28);
+    border: 1px solid color-mix(in srgb, var(--brand) 28%, transparent);
     border-radius: var(--radius-sm);
-    background: rgba(139, 124, 246, 0.1);
-    color: #dcd7ff;
+    background: color-mix(in srgb, var(--brand) 10%, transparent);
+    color: var(--text);
     font-size: 0.82rem;
     line-height: 1.5;
-}
-
-.info-banner strong {
-    color: #fff;
 }
 
 /* -------------------------------------------------------------------------
@@ -1491,16 +1367,16 @@ label:focus-visible {
 .step-progress-bar > div {
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, #8b7cf6, #4aa3df);
+    background: var(--brand);
     transition: width 0.25s ease;
 }
 
 .result-panel {
     margin: 14px 0;
     padding: 14px 16px;
-    border: 1px solid rgba(74, 222, 128, 0.28);
+    border: 1px solid color-mix(in srgb, var(--good) 28%, transparent);
     border-radius: var(--radius-sm);
-    background: rgba(74, 222, 128, 0.08);
+    background: color-mix(in srgb, var(--good) 8%, transparent);
 }
 
 .result-panel strong {
@@ -1514,7 +1390,7 @@ label:focus-visible {
 }
 
 .result-panel p {
-    color: #d7fbe4;
+    color: var(--good);
     font-size: 0.92rem;
     line-height: 1.55;
 }
@@ -1541,9 +1417,9 @@ label:focus-visible {
 }
 
 .step-row.current {
-    border-color: rgba(139, 124, 246, 0.4);
+    border-color: color-mix(in srgb, var(--brand) 40%, transparent);
     border-left-color: var(--accent);
-    background: linear-gradient(135deg, rgba(139, 124, 246, 0.13), rgba(139, 124, 246, 0.03));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 13%, transparent), color-mix(in srgb, var(--brand) 3%, transparent));
 }
 
 .step-row.todo {
@@ -1619,9 +1495,9 @@ label:focus-visible {
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
-    border: 1px solid rgba(248, 113, 113, 0.25);
+    border: 1px solid color-mix(in srgb, var(--evil) 25%, transparent);
     border-radius: var(--radius-sm);
-    background: linear-gradient(135deg, rgba(248, 113, 113, 0.12), rgba(248, 113, 113, 0.03));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--evil) 12%, transparent), color-mix(in srgb, var(--evil) 3%, transparent));
 }
 
 .death-card > div {
@@ -1676,10 +1552,10 @@ label:focus-visible {
     align-items: center;
     gap: 5px;
     padding: 6px 11px;
-    border: 1px solid rgba(224, 177, 90, 0.35);
+    border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
     border-radius: 999px;
-    background: rgba(224, 177, 90, 0.12);
-    color: #f5d9a0;
+    background: color-mix(in srgb, var(--gold) 12%, transparent);
+    color: var(--gold);
     font-size: 0.8rem;
     font-weight: 700;
 }
@@ -1690,10 +1566,10 @@ label:focus-visible {
     gap: 14px;
     margin-bottom: 8px;
     padding: 16px;
-    border: 1px solid rgba(248, 113, 113, 0.3);
+    border: 1px solid color-mix(in srgb, var(--evil) 30%, transparent);
     border-radius: var(--radius);
     background:
-        radial-gradient(400px 160px at 0% 0%, rgba(248, 113, 113, 0.16), transparent 70%),
+        radial-gradient(400px 160px at 0% 0%, color-mix(in srgb, var(--evil) 16%, transparent), transparent 70%),
         var(--panel-2);
 }
 
@@ -1739,37 +1615,37 @@ label:focus-visible {
     position: absolute;
     inset: -40% -10% auto;
     height: 280px;
-    background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.12), transparent 68%);
+    background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--text) 12%, transparent), transparent 68%);
     pointer-events: none;
 }
 
 .winner-panel.win-good {
-    border-color: rgba(74, 222, 128, 0.3);
+    border-color: color-mix(in srgb, var(--good) 30%, transparent);
     background:
-        radial-gradient(600px 260px at 50% 0%, rgba(74, 222, 128, 0.2), transparent 70%),
-        rgba(16, 28, 22, 0.9);
+        radial-gradient(600px 260px at 50% 0%, color-mix(in srgb, var(--good) 20%, transparent), transparent 70%),
+        var(--panel);
 }
 
 .winner-panel.win-evil {
-    border-color: rgba(248, 113, 113, 0.3);
+    border-color: color-mix(in srgb, var(--evil) 30%, transparent);
     background:
-        radial-gradient(600px 260px at 50% 0%, rgba(248, 113, 113, 0.2), transparent 70%),
-        rgba(28, 16, 20, 0.9);
+        radial-gradient(600px 260px at 50% 0%, color-mix(in srgb, var(--evil) 20%, transparent), transparent 70%),
+        var(--panel);
 }
 
 .winner-panel.win-devil {
-    border-color: rgba(239, 68, 68, 0.35);
+    border-color: color-mix(in srgb, var(--evil) 35%, transparent);
     background:
-        radial-gradient(600px 260px at 50% 0%, rgba(239, 68, 68, 0.24), transparent 70%),
-        radial-gradient(500px 240px at 100% 100%, rgba(224, 177, 90, 0.12), transparent 70%),
-        rgba(30, 14, 18, 0.92);
+        radial-gradient(600px 260px at 50% 0%, color-mix(in srgb, var(--evil) 24%, transparent), transparent 70%),
+        radial-gradient(500px 240px at 100% 100%, color-mix(in srgb, var(--gold) 12%, transparent), transparent 70%),
+        var(--panel);
 }
 
 .winner-panel.win-draw {
-    border-color: rgba(74, 163, 223, 0.3);
+    border-color: color-mix(in srgb, var(--accent-2) 30%, transparent);
     background:
-        radial-gradient(600px 260px at 50% 0%, rgba(74, 163, 223, 0.18), transparent 70%),
-        rgba(16, 20, 30, 0.9);
+        radial-gradient(600px 260px at 50% 0%, color-mix(in srgb, var(--accent-2) 18%, transparent), transparent 70%),
+        var(--panel);
 }
 
 .winner-icon {
@@ -1973,9 +1849,9 @@ label:focus-visible {
 }
 
 .log-filter.active {
-    border-color: rgba(139, 124, 246, 0.5);
-    background: rgba(139, 124, 246, 0.14);
-    color: #dcd7ff;
+    border-color: color-mix(in srgb, var(--brand) 50%, transparent);
+    background: color-mix(in srgb, var(--brand) 14%, transparent);
+    color: var(--text);
 }
 
 .log-list {
@@ -2142,8 +2018,8 @@ label:focus-visible {
 }
 
 .reveal-player.revealed {
-    border-color: rgba(74, 222, 128, 0.3);
-    background: rgba(74, 222, 128, 0.07);
+    border-color: color-mix(in srgb, var(--good) 30%, transparent);
+    background: color-mix(in srgb, var(--good) 7%, transparent);
 }
 
 .reveal-player .avatar {
@@ -2208,10 +2084,10 @@ label:focus-visible {
     align-items: center;
     gap: 4px;
     padding: 3px 9px;
-    border: 1px solid rgba(224, 177, 90, 0.3);
+    border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
     border-radius: 999px;
-    background: rgba(224, 177, 90, 0.12);
-    color: #f5d9a0;
+    background: color-mix(in srgb, var(--gold) 12%, transparent);
+    color: var(--gold);
     font-size: 0.72rem;
     font-weight: 700;
 }
@@ -2248,7 +2124,7 @@ label:focus-visible {
 .empty-icon {
     font-size: clamp(56px, 10vw, 84px);
     line-height: 1;
-    filter: drop-shadow(0 14px 30px rgba(139, 124, 246, 0.35));
+    filter: drop-shadow(0 14px 30px color-mix(in srgb, var(--brand) 35%, transparent));
 }
 
 .empty-page h1 {
@@ -2448,26 +2324,6 @@ label:focus-visible {
         font-size: 1.25rem;
     }
 
-    .resume-banner {
-        padding: 12px;
-    }
-
-    .resume-actions {
-        width: 100%;
-    }
-
-    .resume-actions .btn {
-        flex: 1;
-    }
-
-    .preset-row {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .names-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .role-card {
         grid-template-columns: 40px minmax(0, 1fr);
     }
@@ -2651,7 +2507,7 @@ h1:focus {
 .code-input:focus {
     border-color: var(--accent);
     outline: none;
-    box-shadow: 0 0 0 2px rgba(139, 124, 246, 0.2);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 20%, transparent);
 }
 
 .form-error {
@@ -2676,7 +2532,7 @@ h1:focus {
 .join-hero-mark {
     font-size: 3.2rem;
     line-height: 1;
-    filter: drop-shadow(0 10px 24px rgba(139, 124, 246, 0.4));
+    filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--brand) 40%, transparent));
 }
 
 .join-hero h1 {
@@ -2728,8 +2584,8 @@ h1:focus {
 
 .seat-card.free:hover {
     transform: translateY(-1px);
-    border-color: rgba(139, 124, 246, 0.6);
-    background: rgba(139, 124, 246, 0.12);
+    border-color: color-mix(in srgb, var(--brand) 60%, transparent);
+    background: color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
 .seat-card.occupied {
@@ -2770,9 +2626,9 @@ h1:focus {
     gap: 10px;
     margin: 12px 0;
     padding: 12px;
-    border: 1px solid rgba(74, 163, 223, 0.28);
+    border: 1px solid color-mix(in srgb, var(--accent-2) 28%, transparent);
     border-radius: 14px;
-    background: rgba(74, 163, 223, 0.1);
+    background: color-mix(in srgb, var(--accent-2) 10%, transparent);
 }
 
 .join-tips {
@@ -2785,7 +2641,7 @@ h1:focus {
 .join-tips span {
     padding: 4px 8px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
     color: var(--muted);
     font-size: 0.72rem;
 }
@@ -2799,9 +2655,9 @@ h1:focus {
     gap: 14px;
     margin: 14px 0;
     padding: 14px;
-    border: 1px solid rgba(139, 124, 246, 0.32);
+    border: 1px solid color-mix(in srgb, var(--brand) 32%, transparent);
     border-radius: 16px;
-    background: linear-gradient(135deg, rgba(139, 124, 246, 0.16), rgba(74, 163, 223, 0.08));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 16%, transparent), color-mix(in srgb, var(--accent-2) 8%, transparent));
 }
 
 .join-banner-main {
@@ -2860,13 +2716,13 @@ h1:focus {
 }
 
 .lobby-seat.ready {
-    border-color: rgba(74, 222, 128, 0.35);
-    background: rgba(74, 222, 128, 0.06);
+    border-color: color-mix(in srgb, var(--good) 35%, transparent);
+    background: color-mix(in srgb, var(--good) 6%, transparent);
 }
 
 .lobby-seat.ai {
-    border-color: rgba(139, 124, 246, 0.45);
-    background: rgba(139, 124, 246, 0.08);
+    border-color: color-mix(in srgb, var(--brand) 45%, transparent);
+    background: color-mix(in srgb, var(--brand) 8%, transparent);
 }
 
 .ai-badge {
@@ -2874,8 +2730,8 @@ h1:focus {
     margin-left: 4px;
     padding: 1px 6px;
     border-radius: 999px;
-    background: rgba(139, 124, 246, 0.22);
-    color: #d9d3ff;
+    background: color-mix(in srgb, var(--brand) 22%, transparent);
+    color: var(--text);
     font-size: 0.62rem;
     font-weight: 700;
     vertical-align: middle;
@@ -2899,75 +2755,14 @@ h1:focus {
     height: 8px;
     overflow: hidden;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
 .progress-bar > div {
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    background: var(--brand);
     transition: width 0.3s ease;
-}
-
-.vote-live {
-    margin: 12px 0;
-}
-
-.vote-progress {
-    display: grid;
-    gap: 6px;
-    margin: 12px 0;
-    color: var(--muted);
-    font-size: 0.84rem;
-}
-
-.vote-tally {
-    display: grid;
-    gap: 10px;
-    margin: 12px 0;
-}
-
-.tally-row {
-    display: grid;
-    gap: 4px;
-}
-
-.tally-head {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 0.84rem;
-}
-
-.tally-bar {
-    height: 10px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-}
-
-.tally-bar > div {
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    transition: width 0.3s ease;
-}
-
-.tally-voters {
-    color: var(--muted-2);
-    font-size: 0.7rem;
-}
-
-.tally-missing {
-    margin-top: 2px;
-}
-
-.tie-panel {
-    margin: 12px 0;
-    padding: 12px;
-    border: 1px solid rgba(224, 177, 90, 0.35);
-    border-radius: 14px;
-    background: rgba(224, 177, 90, 0.08);
 }
 
 .tie-actions {
@@ -2999,7 +2794,7 @@ h1:focus {
     padding: 8px 10px;
     overflow-wrap: anywhere;
     border-radius: 10px;
-    background: rgba(0, 0, 0, 0.25);
+    background: var(--panel-2);
     color: var(--accent-2);
     font-size: 0.75rem;
 }
@@ -3030,10 +2825,8 @@ h1:focus {
     padding: 12px 14px;
     border: 1px solid var(--border);
     border-radius: 16px;
-    background: rgba(16, 16, 28, 0.92);
+    background: var(--panel);
     box-shadow: var(--shadow);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
 }
 
 .player-brand {
@@ -3078,11 +2871,11 @@ h1:focus {
     margin-bottom: 12px;
     padding: 18px;
     overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--accent, #8b7cf6) 38%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent, var(--brand)) 38%, transparent);
     border-radius: 20px;
     background:
-        radial-gradient(420px 220px at 0% 0%, color-mix(in srgb, var(--accent, #8b7cf6) 24%, transparent), transparent 70%),
-        linear-gradient(160deg, rgba(24, 24, 42, 0.96), rgba(12, 12, 22, 0.96));
+        radial-gradient(420px 220px at 0% 0%, color-mix(in srgb, var(--accent, var(--brand)) 24%, transparent), transparent 70%),
+        var(--panel);
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
 }
 
@@ -3094,7 +2887,7 @@ h1:focus {
     width: 200px;
     height: 200px;
     border-radius: 50%;
-    background: radial-gradient(circle, color-mix(in srgb, var(--accent, #8b7cf6) 28%, transparent), transparent 68%);
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent, var(--brand)) 28%, transparent), transparent 68%);
     pointer-events: none;
 }
 
@@ -3112,11 +2905,11 @@ h1:focus {
     flex: 0 0 auto;
     width: 64px;
     height: 64px;
-    border: 1px solid color-mix(in srgb, var(--accent, #8b7cf6) 40%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent, var(--brand)) 40%, transparent);
     border-radius: 18px;
-    background: color-mix(in srgb, var(--accent, #8b7cf6) 18%, rgba(0, 0, 0, 0.3));
+    background: color-mix(in srgb, var(--accent, var(--brand)) 18%, rgba(0, 0, 0, 0.3));
     font-size: 2.4rem;
-    filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--accent, #8b7cf6) 30%, transparent));
+    filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--accent, var(--brand)) 30%, transparent));
 }
 
 .role-hero h2 {
@@ -3146,33 +2939,33 @@ h1:focus {
     z-index: 1;
     margin-top: 12px;
     padding: 10px 12px;
-    border: 1px solid rgba(224, 90, 90, 0.28);
+    border: 1px solid color-mix(in srgb, var(--evil) 28%, transparent);
     border-radius: 12px;
-    background: rgba(224, 90, 90, 0.1);
+    background: color-mix(in srgb, var(--evil) 10%, transparent);
 }
 
 .pack-box p {
     margin-top: 2px;
-    color: #fecaca;
+    color: var(--evil);
     font-size: 0.85rem;
 }
 
 .copy-box {
-    border-color: rgba(183, 140, 232, 0.35);
-    background: rgba(183, 140, 232, 0.12);
+    border-color: color-mix(in srgb, var(--brand) 35%, transparent);
+    background: color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
 .copy-box p {
-    color: #e2d4fb;
+    color: var(--text);
 }
 
 .spectator-banner {
     margin: 12px 0;
     padding: 12px 14px;
-    border: 1px solid rgba(248, 113, 113, 0.3);
+    border: 1px solid color-mix(in srgb, var(--evil) 30%, transparent);
     border-radius: 14px;
-    background: rgba(248, 113, 113, 0.1);
-    color: #fecaca;
+    background: color-mix(in srgb, var(--evil) 10%, transparent);
+    color: var(--evil);
     font-size: 0.86rem;
     line-height: 1.45;
 }
@@ -3187,8 +2980,8 @@ h1:focus {
 }
 
 .action-card.current {
-    border-color: rgba(139, 124, 246, 0.62);
-    box-shadow: 0 0 0 2px rgba(139, 124, 246, 0.16);
+    border-color: color-mix(in srgb, var(--brand) 62%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 16%, transparent);
 }
 
 .action-card.done {
@@ -3198,9 +2991,9 @@ h1:focus {
 .action-result {
     margin: 12px 0;
     padding: 12px;
-    border: 1px solid rgba(139, 124, 246, 0.26);
+    border: 1px solid color-mix(in srgb, var(--brand) 26%, transparent);
     border-radius: 12px;
-    background: rgba(139, 124, 246, 0.1);
+    background: color-mix(in srgb, var(--brand) 10%, transparent);
 }
 
 .action-result p {
@@ -3216,9 +3009,9 @@ h1:focus {
 .vote-result {
     margin: 12px 0;
     padding: 12px;
-    border: 1px solid rgba(74, 222, 128, 0.25);
+    border: 1px solid color-mix(in srgb, var(--good) 25%, transparent);
     border-radius: 12px;
-    background: rgba(74, 222, 128, 0.08);
+    background: color-mix(in srgb, var(--good) 8%, transparent);
 }
 
 .vote-result p {
@@ -3332,7 +3125,7 @@ h1:focus {
     padding: 12px;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    background: rgba(8, 8, 15, 0.55);
+    background: var(--panel);
 }
 
 .chat-empty {
@@ -3370,12 +3163,12 @@ h1:focus {
 }
 
 .chat-message.ai .chat-avatar {
-    border-color: rgba(139, 124, 246, 0.45);
-    background: rgba(139, 124, 246, 0.14);
+    border-color: color-mix(in srgb, var(--brand) 45%, transparent);
+    background: color-mix(in srgb, var(--brand) 14%, transparent);
 }
 
 .chat-message.mine .chat-avatar {
-    border-color: rgba(74, 163, 223, 0.45);
+    border-color: color-mix(in srgb, var(--accent-2) 45%, transparent);
     color: var(--accent-2);
 }
 
@@ -3388,13 +3181,13 @@ h1:focus {
 }
 
 .chat-message.ai .chat-body {
-    border-color: rgba(139, 124, 246, 0.28);
-    background: rgba(139, 124, 246, 0.09);
+    border-color: color-mix(in srgb, var(--brand) 28%, transparent);
+    background: color-mix(in srgb, var(--brand) 9%, transparent);
 }
 
 .chat-message.mine .chat-body {
-    border-color: rgba(74, 163, 223, 0.3);
-    background: rgba(74, 163, 223, 0.09);
+    border-color: color-mix(in srgb, var(--accent-2) 30%, transparent);
+    background: color-mix(in srgb, var(--accent-2) 9%, transparent);
 }
 
 .chat-meta {
@@ -3420,7 +3213,7 @@ h1:focus {
 .chat-you {
     padding: 1px 6px;
     border-radius: 999px;
-    background: rgba(74, 163, 223, 0.16);
+    background: color-mix(in srgb, var(--accent-2) 16%, transparent);
     color: var(--accent-2);
     font-size: 0.66rem;
     font-weight: 700;
@@ -3440,7 +3233,7 @@ h1:focus {
     margin-top: 6px;
     padding: 1px 7px;
     border-radius: 999px;
-    background: rgba(224, 177, 90, 0.14);
+    background: color-mix(in srgb, var(--gold) 14%, transparent);
     color: var(--gold);
     font-size: 0.64rem;
     text-transform: uppercase;
@@ -3481,8 +3274,8 @@ h1:focus {
 .chat-input:focus,
 .chat-select:focus {
     outline: none;
-    border-color: rgba(139, 124, 246, 0.55);
-    box-shadow: 0 0 0 3px rgba(139, 124, 246, 0.14);
+    border-color: color-mix(in srgb, var(--brand) 55%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent);
 }
 
 .narrator-chat {
@@ -3507,5 +3300,695 @@ h1:focus {
 
     .chat-log {
         max-height: 300px;
+    }
+}
+
+/* -------------------------------------------------------------------------
+   Scena: il villaggio dietro ogni pagina
+   ------------------------------------------------------------------------- */
+
+.scena {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    height: 100lvh;
+    background: url("img/villaggio-giorno.svg") center bottom / cover no-repeat;
+    animation: fade-in 0.6s ease both;
+}
+
+.scena.notte {
+    background-image: url("img/villaggio-notte.svg");
+}
+
+.icona-ruolo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    user-select: none;
+}
+
+/* -------------------------------------------------------------------------
+   Legno, intonaco e contorni
+   ------------------------------------------------------------------------- */
+
+h1,
+h2,
+h3,
+.btn,
+.join-code,
+.timer-display,
+.winner-stats strong,
+.hero-stats strong {
+    font-family: var(--font-titoli);
+    font-weight: 800;
+}
+
+.eyebrow {
+    color: color-mix(in srgb, var(--brand) 72%, var(--text));
+}
+
+.card,
+.timer-card,
+.setup-hero,
+.game-header,
+.player-header,
+.phase-timeline,
+.player-role-card,
+.winner-panel,
+.modal {
+    border: 3px solid var(--ink);
+    box-shadow: var(--shadow);
+}
+
+.setup-hero,
+.game-header,
+.player-header {
+    background: var(--panel);
+}
+
+/* Una trave di legno in cima a ogni riquadro, come le case a graticcio. */
+.card,
+.timer-card,
+.player-role-card,
+.modal {
+    border-top: 0;
+    background-image:
+        linear-gradient(var(--ink), var(--ink)),
+        linear-gradient(var(--beam), var(--beam)),
+        linear-gradient(var(--ink), var(--ink));
+    background-repeat: no-repeat;
+    background-size: 100% 3px, 100% 7px, 100% 3px;
+    background-position: 0 0, 0 3px, 0 10px;
+}
+
+.card {
+    padding-top: 32px;
+}
+
+.timer-card,
+.player-role-card {
+    padding-top: 28px;
+}
+
+.players-card,
+.log-card {
+    padding-top: 28px;
+}
+
+.setup-hero::after,
+.player-role-card::after,
+.winner-panel::before {
+    content: none;
+}
+
+.btn {
+    border: 2.5px solid var(--ink);
+    border-radius: 12px;
+    box-shadow: 0 3px 0 var(--ink);
+}
+
+.btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 0 0 var(--ink);
+}
+
+.btn-primary,
+.btn-primary:hover:not(:disabled) {
+    background: var(--brand);
+    color: #fff;
+    box-shadow: inset 0 -4px 0 var(--brand-dark), 0 3px 0 var(--ink);
+}
+
+.btn-ghost,
+.btn-ghost:hover:not(:disabled) {
+    border-color: var(--ink);
+    background: var(--panel-3);
+    color: var(--text);
+}
+
+.btn-danger,
+.btn-danger:hover:not(:disabled) {
+    border-color: var(--ink);
+    background: #a3261c;
+    color: #fff;
+}
+
+.btn:disabled {
+    box-shadow: none;
+}
+
+.icon-btn {
+    border: 2px solid var(--ink);
+    background: var(--panel-3);
+    font-weight: 800;
+}
+
+.step-number {
+    border: 2.5px solid var(--ink);
+    box-shadow: none;
+}
+
+.avatar {
+    border: 2px solid var(--ink);
+}
+
+.stage-icon,
+.brand-mark,
+.role-card-icon,
+.role-hero-icon {
+    border: 2.5px solid var(--ink);
+    background: var(--thatch);
+    filter: none;
+}
+
+.stage-icon {
+    width: 64px;
+    height: 64px;
+}
+
+.stage-icon .icona-ruolo,
+.brand-mark .icona-ruolo,
+.role-card-icon .icona-ruolo,
+.role-hero-icon .icona-ruolo {
+    padding: 4px 4px 0;
+}
+
+.brand-mark {
+    width: 52px;
+    height: 52px;
+    overflow: hidden;
+}
+
+.role-card,
+.role-card:hover {
+    border: 2px solid var(--border-strong);
+}
+
+.role-card {
+    grid-template-columns: 62px minmax(0, 1fr) auto;
+}
+
+.role-card.has-count {
+    border-color: var(--ink);
+}
+
+.role-card-icon {
+    width: 62px;
+    height: 62px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--accent) 45%, var(--panel));
+}
+
+.role-hero-icon {
+    width: 104px;
+    height: 104px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--accent) 50%, var(--panel));
+}
+
+.player-role-card {
+    background-color: var(--panel);
+}
+
+.reveal-icon {
+    width: 150px;
+    height: 150px;
+    filter: none;
+}
+
+.hero-mark {
+    width: clamp(96px, 14vw, 150px);
+    filter: none;
+}
+
+.join-hero {
+    padding: 18px;
+    border: 3px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+
+.join-hero-mark {
+    width: 104px;
+    margin: 0 auto 8px;
+    filter: none;
+}
+
+.empty-page:not(.card),
+.loading-page {
+    width: fit-content;
+    max-width: calc(100% - 24px);
+    min-height: 0;
+    margin: 14vh auto 0;
+    padding: 32px;
+    border: 3px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+
+.phase-timeline {
+    background: var(--panel);
+}
+
+.phase-step.current {
+    border: 2px solid var(--ink);
+    background: var(--thatch);
+    color: #2b1a12;
+}
+
+.phase-step.current .phase-dot {
+    box-shadow: none;
+}
+
+.pill,
+.player-option,
+.player-row,
+.seat-card,
+.lobby-seat,
+.alive-chip,
+.final-player,
+.death-card,
+.event-row,
+.step-row,
+.session-row {
+    border-width: 2px;
+}
+
+.player-option.selected {
+    border-color: var(--ink);
+    background: var(--thatch);
+    color: #2b1a12;
+    box-shadow: 0 3px 0 var(--ink);
+}
+
+.player-option.selected .player-option-hint,
+.player-option.selected .target-check {
+    color: #2b1a12;
+}
+
+.role-chip {
+    border: 1.5px solid color-mix(in srgb, var(--accent, var(--brand)) 60%, var(--ink));
+}
+
+/* "Copione diventato Lupo" va letto per intero. */
+.role-chip.trasformato {
+    border-radius: 9px;
+    white-space: normal;
+}
+
+.toggle input {
+    accent-color: var(--brand);
+}
+
+.candidate-chip {
+    border: 2px solid var(--ink);
+    background: var(--thatch);
+    color: #2b1a12;
+}
+
+.alert {
+    border: 2.5px solid var(--ink);
+    background: var(--panel);
+    font-weight: 600;
+}
+
+.spectator-banner {
+    border: 2.5px solid var(--ink);
+    background: var(--panel);
+}
+
+.card .spectator-banner {
+    border-color: var(--evil);
+    background: var(--panel-2);
+}
+
+/* -------------------------------------------------------------------------
+   Creazione: i posti in cerchio
+   Le misure (740/500/288 e le larghezze dei posti) sono le stesse passate a
+   CerchioPosti.Calcola in Home.razor.
+   ------------------------------------------------------------------------- */
+
+.cerchio {
+    container-type: inline-size;
+    margin-bottom: 8px;
+}
+
+.cerchio-tavolo {
+    position: relative;
+    height: var(--hs);
+}
+
+.posto {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    align-content: space-between;
+    width: 90px;
+    height: 76px;
+    padding: 6px;
+    border: 2.5px solid var(--ink);
+    border-radius: 10px;
+    background: var(--panel-2);
+    box-shadow: 0 3px 0 var(--ink);
+    transform: translate(calc(-50% + var(--xs)), calc(-50% + var(--ys)));
+}
+
+.posto.is-ai {
+    background: #b9dcec;
+}
+
+.posto:focus-within {
+    z-index: 1;
+    background: var(--thatch);
+}
+
+.posto-testa {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+}
+
+.posto-numero {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: #fff6e0;
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.posto input {
+    width: 100%;
+    min-width: 0;
+    padding: 5px 4px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 6px;
+    background: #fffdf6;
+    color: var(--text);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.posto .ai-toggle {
+    padding: 3px 6px;
+    border: 1.5px solid var(--ink);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 0.62rem;
+}
+
+.posto .ai-toggle.on {
+    background: var(--accent-2);
+    color: #fff;
+}
+
+/* Nei posti stretti resta solo l'icona. */
+@container (max-width: 499px) {
+    .posto .ai-toggle {
+        padding: 2px 8px;
+        font-size: 0.8rem;
+    }
+
+    .posto .ai-toggle span {
+        display: none;
+    }
+}
+
+.cerchio-centro {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    justify-items: center;
+    width: 88px;
+    color: var(--muted);
+    text-align: center;
+    transform: translate(-50%, -50%);
+}
+
+.cerchio-centro span {
+    color: var(--brand);
+    font-size: 1.8rem;
+    line-height: 1;
+}
+
+.cerchio-centro strong {
+    color: var(--text);
+    font-family: var(--font-titoli);
+    font-size: 1.7rem;
+    line-height: 1.1;
+}
+
+@container (min-width: 500px) {
+    .cerchio-tavolo {
+        height: var(--hm);
+    }
+
+    .posto {
+        width: 128px;
+        transform: translate(calc(-50% + var(--xm)), calc(-50% + var(--ym)));
+    }
+
+    .posto input {
+        font-size: 0.9rem;
+    }
+
+    .posto .ai-toggle {
+        font-size: 0.68rem;
+    }
+}
+
+@container (min-width: 740px) {
+    .cerchio-tavolo {
+        height: var(--hl);
+    }
+
+    .posto {
+        width: 148px;
+        transform: translate(calc(-50% + var(--xl)), calc(-50% + var(--yl)));
+    }
+}
+
+/* -------------------------------------------------------------------------
+   Voto in diretta
+   ------------------------------------------------------------------------- */
+
+.voto-live {
+    display: grid;
+    gap: 12px;
+    margin: 14px 0;
+}
+
+.turno-voto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 12px 14px;
+    border: 2.5px solid var(--ink);
+    border-radius: var(--radius-sm);
+    background: var(--panel-3);
+}
+
+.turno-voto strong {
+    font-family: var(--font-titoli);
+    font-size: 1.1rem;
+}
+
+.turno-voto span {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+.turno-voto.mio {
+    background: var(--thatch);
+}
+
+.giro-voto {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: giro;
+}
+
+.giro-voto li {
+    padding: 4px 9px;
+    border: 2px solid var(--border-strong);
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    counter-increment: giro;
+}
+
+.giro-voto li::before {
+    content: counter(giro) ". ";
+    color: var(--muted);
+}
+
+.giro-voto li.fatto {
+    color: var(--muted);
+}
+
+.giro-voto li.fatto::before {
+    content: "✓ ";
+    color: var(--good);
+}
+
+.giro-voto li.corrente {
+    border-color: var(--ink);
+    background: var(--brand);
+    color: #fff;
+}
+
+.giro-voto li.corrente::before {
+    color: inherit;
+}
+
+.votati {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    align-items: start;
+}
+
+.votato {
+    overflow: hidden;
+    border: 2.5px solid var(--ink);
+    border-radius: 10px;
+    background: var(--panel-2);
+    box-shadow: 0 3px 0 var(--ink);
+    animation: fade-up 0.25s ease both;
+}
+
+.votato-nome {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 2.5px solid var(--ink);
+    background: var(--panel-3);
+}
+
+.votato-nome strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.votato-voti {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    min-width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    background: var(--ink);
+    color: #fff6e0;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.votato.in-testa .votato-nome {
+    background: var(--brand);
+    color: #fff;
+}
+
+.votato-label {
+    padding: 7px 10px 0;
+    color: var(--muted);
+    font-size: 0.72rem;
+}
+
+.votato ul {
+    margin: 0;
+    padding: 2px 10px 9px;
+    list-style: none;
+    font-size: 0.86rem;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.mio-turno h3 {
+    margin-bottom: 10px;
+}
+
+.force-vote summary {
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.force-vote[open] summary {
+    margin-bottom: 8px;
+}
+
+.force-vote .player-picker {
+    margin-top: 10px;
+}
+
+.annullato-card {
+    outline: 4px solid var(--evil);
+    outline-offset: -7px;
+}
+
+@media (max-width: 640px) {
+    .card {
+        padding-top: 26px;
+    }
+
+    .role-card {
+        grid-template-columns: 56px minmax(0, 1fr);
+    }
+
+    .role-card-icon {
+        width: 56px;
+        height: 56px;
+    }
+
+    .role-hero-icon {
+        width: 88px;
+        height: 88px;
+    }
+
+    .stage-icon {
+        width: 56px;
+        height: 56px;
+    }
+
+    .hero-mark {
+        width: 84px;
+    }
+
+    .hero-copy {
+        flex-basis: 100%;
+        order: 1;
+    }
+
+    .hero-stats {
+        order: 2;
+    }
+
+    .votati {
+        grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
     }
 }

@@ -52,6 +52,12 @@ public sealed class StatoGiocatore
     /// </summary>
     public bool RuoloAgisceDiNotte { get; init; }
 
+    /// <summary>
+    /// L'Annullatore mi ha bloccato stanotte: lo so appena succede, prima
+    /// che il mio ruolo venga chiamato, e non posso agire.
+    /// </summary>
+    public bool Annullato { get; init; }
+
     public IReadOnlyList<AzioneGiocatore> Azioni { get; init; } = Array.Empty<AzioneGiocatore>();
     public IReadOnlyList<string> EventiAlba { get; init; } = Array.Empty<string>();
 
@@ -63,6 +69,9 @@ public sealed class StatoGiocatore
 
     public StatoVoto? Voto { get; init; }
     public StatoVoto? Ballottaggio { get; init; }
+
+    /// <summary>Nomi in gara al ballottaggio, compreso il proprio.</summary>
+    public IReadOnlyList<string> CandidatiBallottaggio { get; init; } = Array.Empty<string>();
     public bool SecondoVoto { get; init; }
     public GiocatorePubblico? UltimoRogo { get; init; }
 
@@ -104,6 +113,9 @@ public sealed record AzioneGiocatore(
     Potere Potere,
     IReadOnlyList<string> CompagniPasso);
 
+/// <summary>Un posto nel giro del voto.</summary>
+public sealed record TurnoVoto(string Id, string Nome, bool HaVotato, bool Corrente);
+
 public sealed record ConteggioVoto(string Id, string Nome, int Voti, IReadOnlyList<string> Elettori);
 
 public sealed class StatoVoto
@@ -115,8 +127,15 @@ public sealed class StatoVoto
     public string? MioVotoNome { get; init; }
     public int Votanti { get; init; }
     public int Vivi { get; init; }
+
+    /// <summary>Chi è stato votato e da chi: è pubblico, voto dopo voto.</summary>
     public IReadOnlyList<ConteggioVoto> Conteggi { get; init; } = Array.Empty<ConteggioVoto>();
-    public IReadOnlyList<string> NonVotanti { get; init; } = Array.Empty<string>();
+
+    /// <summary>Il giro del voto, da chi ha iniziato in poi.</summary>
+    public IReadOnlyList<TurnoVoto> Giro { get; init; } = Array.Empty<TurnoVoto>();
+    public bool Orario { get; init; }
+    public string? CorrenteId { get; init; }
+    public string? CorrenteNome { get; init; }
     public string? Esito { get; init; }
     public IReadOnlyList<GiocatorePubblico> Candidati { get; init; } = Array.Empty<GiocatorePubblico>();
 }
@@ -235,6 +254,10 @@ public static class StatoGiocatoreFactory
                 .ToList()
             : new List<string>();
 
+        var annullato = avviata && giocatore.Vivo
+            && p.Fase == FasePartita.Notte
+            && MotoreLupus.EAnnullato(p, giocatore);
+
         var azioni = new List<AzioneGiocatore>();
         if (avviata && giocatore.Vivo && p.Fase == FasePartita.Notte)
         {
@@ -244,6 +267,10 @@ public static class StatoGiocatoreFactory
             {
                 if (!Autorizzato(giocatore, passo)) continue;
 
+                // Chi è annullato non si sveglia: se il doppione è libero, il
+                // passo resta suo. Vede solo i passi annullati, da confermare.
+                if (annullato && !passo.Annullato) continue;
+
                 var opzioni = passo.OpzioniIds
                     .Select(id => p.Giocatore(id))
                     .OfType<Giocatore>()
@@ -251,7 +278,9 @@ public static class StatoGiocatoreFactory
                     .ToList();
 
                 var compagniPasso = passo.ElencoAttori()
-                    .Where(id => id != giocatore.Id)
+                    .Where(id => id != giocatore.Id
+                                 && p.Giocatore(id) is { } altro
+                                 && !MotoreLupus.EAnnullato(p, altro))
                     .Select(id => p.NomeDi(id))
                     .Where(n => n != "?")
                     .ToList();
@@ -283,36 +312,23 @@ public static class StatoGiocatoreFactory
         var votiBallottaggio = stanza.SnapshotVotiBallottaggio();
 
         var voto = CreaStatoVoto(
-            p,
+            stanza,
             giocatore,
             voti,
             aperto: p.Fase == FasePartita.Voto && !stanza.VotoChiuso,
             chiuso: stanza.VotoChiuso,
             esito: stanza.EsitoVoto,
-            // Si vota chiunque sia vivo: anche se stessi e anche i compagni di
-            // branco. Nessuna esclusione legata al ruolo, altrimenti la lista
-            // dei candidati racconterebbe qualcosa sulle alleanze.
-            candidati: p.Fase == FasePartita.Voto
-                ? p.Vivi.ToList()
-                : new List<Giocatore>(),
-            mostraConteggi: stanza.VotoChiuso || p.Fase is FasePartita.Ballottaggio or FasePartita.Esecuzione or FasePartita.Finita,
+            candidati: CandidatiVoto(p, FasePartita.Voto, giocatore.Id),
             Pub);
 
         var ballottaggio = CreaStatoVoto(
-            p,
+            stanza,
             giocatore,
             votiBallottaggio,
             aperto: p.Fase == FasePartita.Ballottaggio && !stanza.BallottaggioChiuso,
             chiuso: stanza.BallottaggioChiuso,
             esito: stanza.EsitoBallottaggio,
-            candidati: p.Fase == FasePartita.Ballottaggio
-                ? p.BallottaggioIds
-                    .Select(id => p.Giocatore(id))
-                    .OfType<Giocatore>()
-                    .Where(g => g.Vivo)
-                    .ToList()
-                : new List<Giocatore>(),
-            mostraConteggi: stanza.BallottaggioChiuso || p.Fase is FasePartita.Esecuzione or FasePartita.Finita,
+            candidati: CandidatiVoto(p, FasePartita.Ballottaggio, giocatore.Id),
             Pub);
 
         var ultimoRogo = p.Giocatore(p.UltimoRogoId) is { } rogo ? Pub(rogo) : null;
@@ -347,12 +363,14 @@ public static class StatoGiocatoreFactory
             CopiaDaNome = copiaDa,
             CopiatoDaNomi = copiatoDaNomi,
             RuoloAgisceDiNotte = avviata && Ruoli.Info(giocatore.Ruolo).AzioneNotturna,
+            Annullato = annullato,
             Azioni = azioni,
             EventiAlba = eventiAlba,
             Chat = chat,
             AiVivi = aiVivi,
             Voto = voto,
             Ballottaggio = ballottaggio,
+            CandidatiBallottaggio = CandidatiVoto(p, FasePartita.Ballottaggio, null).Select(g => g.Nome).ToList(),
             SecondoVoto = p.Fase == FasePartita.Ballottaggio && stanza.BallottaggioDaPareggio,
             UltimoRogo = ultimoRogo,
             RuoliMortiRivelati = mostraRuoliMorti,
@@ -360,40 +378,76 @@ public static class StatoGiocatoreFactory
         };
     }
 
+    /// <summary>
+    /// Votazione in corso vista dal narratore: stessi dati pubblici dei
+    /// telefoni, senza un votante "mio". Null se non si sta votando.
+    /// </summary>
+    public static StatoVoto? CreaVotoLive(Stanza stanza)
+    {
+        var fase = stanza.Partita.Fase;
+        if (fase is not (FasePartita.Voto or FasePartita.Ballottaggio)) return null;
+
+        return CreaStatoVoto(
+            stanza,
+            null,
+            fase == FasePartita.Voto ? stanza.SnapshotVoti() : stanza.SnapshotVotiBallottaggio(),
+            aperto: true,
+            chiuso: false,
+            esito: null,
+            candidati: Array.Empty<Giocatore>(),
+            _ => throw new InvalidOperationException());
+    }
+
+    /// <summary>
+    /// Votabili da un giocatore: tutti i vivi (o i candidati al ballottaggio)
+    /// tranne se stesso. Nessuna esclusione legata al ruolo, altrimenti la
+    /// lista racconterebbe qualcosa sulle alleanze.
+    /// </summary>
+    public static List<Giocatore> CandidatiVoto(Partita p, FasePartita fase, string? votanteId)
+    {
+        if (p.Fase != fase) return new();
+
+        var candidati = fase == FasePartita.Ballottaggio
+            ? p.BallottaggioIds.Select(p.Giocatore).OfType<Giocatore>().Where(g => g.Vivo)
+            : p.Vivi;
+
+        return candidati.Where(g => g.Id != votanteId).ToList();
+    }
+
     private static StatoVoto CreaStatoVoto(
-        Partita p,
-        Giocatore giocatore,
+        Stanza stanza,
+        Giocatore? giocatore,
         IReadOnlyDictionary<string, string> voti,
         bool aperto,
         bool chiuso,
         string? esito,
         IReadOnlyList<Giocatore> candidati,
-        bool mostraConteggi,
         Func<Giocatore, GiocatorePubblico> pub)
     {
-        var haVotato = voti.ContainsKey(giocatore.Id);
-        var mioVoto = voti.TryGetValue(giocatore.Id, out var target) ? p.NomeDi(target) : null;
+        var p = stanza.Partita;
+        var correnteId = aperto ? stanza.VotanteCorrenteId : null;
+        string? target = null;
+        var haVotato = giocatore != null && voti.TryGetValue(giocatore.Id, out target);
+        var mioVoto = haVotato ? p.NomeDi(target) : null;
 
-        var conteggi = mostraConteggi
-            ? voti
-                .GroupBy(kv => kv.Value)
-                .Select(g => new ConteggioVoto(
-                    g.Key,
-                    p.NomeDi(g.Key),
-                    g.Count(),
-                    g.Select(kv => p.NomeDi(kv.Key)).OrderBy(n => n).ToList()))
-                .OrderByDescending(c => c.Voti)
-                .ThenBy(c => c.Nome)
-                .ToList()
-            : new List<ConteggioVoto>();
+        // Gli elettori restano nell'ordine in cui hanno votato.
+        var ordine = stanza.Giro.Ordine.ToList();
+        var conteggi = voti
+            .GroupBy(kv => kv.Value)
+            .Select(g => new ConteggioVoto(
+                g.Key,
+                p.NomeDi(g.Key),
+                g.Count(),
+                g.OrderBy(kv => ordine.IndexOf(kv.Key)).Select(kv => p.NomeDi(kv.Key)).ToList()))
+            .OrderByDescending(c => c.Voti)
+            .ThenBy(c => c.Nome)
+            .ToList();
 
-        var nonVotanti = mostraConteggi
-            ? p.Vivi
-                .Where(g => !voti.ContainsKey(g.Id))
-                .Select(g => g.Nome)
-                .OrderBy(n => n)
+        var giro = aperto
+            ? ordine
+                .Select(id => new TurnoVoto(id, p.NomeDi(id), voti.ContainsKey(id), id == correnteId))
                 .ToList()
-            : new List<string>();
+            : new List<TurnoVoto>();
 
         var candidatiPubblici = candidati.Select(pub).ToList();
 
@@ -401,13 +455,16 @@ public static class StatoGiocatoreFactory
         {
             Aperto = aperto,
             Chiuso = chiuso,
-            PuoVotare = aperto && giocatore.Vivo && !haVotato,
+            PuoVotare = giocatore is { Vivo: true } && correnteId == giocatore.Id,
             HaVotato = haVotato,
             MioVotoNome = mioVoto,
             Votanti = voti.Count,
             Vivi = p.TotaleVivi,
             Conteggi = conteggi,
-            NonVotanti = nonVotanti,
+            Giro = giro,
+            Orario = stanza.Giro.Orario,
+            CorrenteId = correnteId,
+            CorrenteNome = correnteId == null ? null : p.NomeDi(correnteId),
             Esito = esito,
             Candidati = candidatiPubblici
         };
@@ -435,6 +492,7 @@ public static class StatoGiocatoreFactory
     {
         if (passo.Tipo == TipoPasso.Capobranco) return "👑";
         if (passo.AttoreMorto) return "💀";
+        if (passo.Annullato) return "🚫";
 
         return passo.Potere switch
         {

@@ -12,6 +12,8 @@ var tests = new (string Nome, Action Test)[]
     ("Baby Lupo: diventa Lupo", BabyLupo),
     ("Puttana: muore con un Lupo", PuttanaConLupo),
     ("Annullatore: blocca la Veggente", Annullatore),
+    ("Annullatore: chi è annullato lo sa subito", AnnullatoSubito),
+    ("Voto: giro casuale tra i soli vivi", GiroDelVoto),
     ("Diavolo: sopravvive e vince se votato", Diavolo),
     ("Copione: copia il ruolo", Copione),
     ("Copione: può puntare un altro Copione", CopioniSiPuntano),
@@ -87,6 +89,22 @@ static void EseguiNotte(Partita p, Func<PassoNotte, string?> scelta)
 
         var passo = p.PassoCorrente;
         Require(passo != null, "Nessun passo corrente nonostante la notte non sia completa.");
+
+        // I ruoli morti si simulano senza bersaglio, quelli annullati si
+        // chiudono con la sola conferma.
+        if (passo.AttoreMorto)
+        {
+            Require(MotoreLupus.EseguiPasso(p, passo.Id, null).Ok, "Il ruolo morto doveva essere simulabile.");
+            continue;
+        }
+
+        if (passo.Annullato)
+        {
+            Require(!MotoreLupus.EseguiPasso(p, passo.Id, p.Giocatori[0].Id).Ok,
+                "Un ruolo annullato non deve poter agire.");
+            MotoreLupus.ConfermaRisultato(p, passo.Id);
+            continue;
+        }
 
         var targetId = scelta(passo) ?? passo.OpzioniIds.FirstOrDefault();
         Require(targetId != null, $"Nessun bersaglio disponibile per {passo.Titolo}.");
@@ -643,14 +661,14 @@ static void RuoliMortiChiamati()
     var veggente = G(p, "Veggente");
     var passoVeggente = p.PassiNotte.FirstOrDefault(x => x.AttoreId == veggente.Id);
     Require(passoVeggente != null, "La Veggente morta doveva essere chiamata lo stesso.");
-    Require(passoVeggente!.Completato && passoVeggente.Saltato,
-        "Il passo della Veggente morta doveva essere già chiuso.");
+    Require(!passoVeggente!.Completato,
+        "Il passo della Veggente morta deve restare aperto: il narratore la chiama.");
     Require(passoVeggente.AttoreMorto,
         "Il passo della Veggente morta doveva essere marcato come segnaposto.");
     Require(passoVeggente.Potere == Potere.Nessuno,
         $"Il segnaposto del morto ha Potere {passoVeggente.Potere}, non Nessuno.");
-    Require(passoVeggente.Risultato?.Contains("morto", StringComparison.OrdinalIgnoreCase) == true,
-        "Il narratore deve vedere che il passo è saltato perché l'attore è morto.");
+    Require(passoVeggente.Istruzione.Contains("Simula l'azione") && passoVeggente.Istruzione.Contains("morto"),
+        "Il narratore deve leggere che va simulata l'azione di un ruolo morto.");
 
     var passoBecchino = p.PassiNotte.FirstOrDefault(x => x.AttoreId == G(p, "Becchino").Id);
     Require(passoBecchino != null && !passoBecchino.Completato,
@@ -659,6 +677,86 @@ static void RuoliMortiChiamati()
     var passoGuardiano = p.PassiNotte.FirstOrDefault(x => x.AttoreId == G(p, "Guardiano").Id);
     Require(passoGuardiano != null && !passoGuardiano.Completato,
         "Il Guardiano vivo doveva avere il suo passo giocabile.");
+
+    // La notte si chiude solo dopo aver simulato anche la Veggente.
+    EseguiNotte(p, passo => passo.Potere == Potere.Lupo ? Nome(p, "Bruno") : null);
+    Require(passoVeggente.Completato && passoVeggente.Saltato,
+        "La chiamata simulata doveva chiudere il passo.");
+}
+
+static void AnnullatoSubito()
+{
+    var p = Crea(
+        ("Lupo", Ruolo.Lupo),
+        ("Annullatore", Ruolo.Annullatore),
+        ("Guardiano 1", Ruolo.Guardiano),
+        ("Guardiano 2", Ruolo.Guardiano),
+        ("Imputato", Ruolo.Imputato),
+        ("Anna", Ruolo.Contadino),
+        ("Bruno", Ruolo.Contadino));
+
+    // Un solo Guardiano annullato: il passo resta giocabile dall'altro.
+    Notte(p);
+    var passo = p.PassoCorrente!;
+    Require(passo.Potere == Potere.Annullatore, "L'Annullatore doveva essere il primo.");
+    Require(MotoreLupus.EseguiPasso(p, passo.Id, G(p, "Guardiano 1").Id).Ok, "Annullamento non riuscito.");
+    Require(MotoreLupus.EAnnullato(p, G(p, "Guardiano 1")), "Il Guardiano 1 doveva risultare annullato subito.");
+    Require(!MotoreLupus.EAnnullato(p, G(p, "Guardiano 2")), "Il Guardiano 2 non era annullato.");
+    Require(!p.PassiNotte.First(x => x.Potere == Potere.Guardiano).Annullato,
+        "Con un Guardiano libero il passo doveva restare giocabile.");
+    EseguiNotte(p, x => x.Potere switch
+    {
+        Potere.Lupo => Nome(p, "Anna"),
+        Potere.Guardiano => Nome(p, "Anna"),
+        _ => null
+    });
+    Require(G(p, "Anna").Vivo, "Il Guardiano libero doveva proteggere Anna.");
+
+    MotoreLupus.VaiAlGiorno(p);
+    MotoreLupus.ApriVoto(p);
+    MotoreLupus.SaltaRogo(p);
+    MotoreLupus.ProssimaNotte(p);
+
+    // Il Lupo solitario non è immune: il suo passo si annulla all'istante.
+    Notte(p);
+    Require(MotoreLupus.EseguiPasso(p, p.PassoCorrente!.Id, G(p, "Lupo").Id).Ok, "Annullamento non riuscito.");
+    var branco = p.PassiNotte.First(x => x.Potere == Potere.Lupo);
+    Require(branco.Annullato && !branco.Completato && branco.OpzioniIds.Count == 0,
+        "Il passo del Lupo doveva essere annullato subito e ancora da chiamare.");
+    EseguiNotte(p, _ => null);
+    Require(p.RisultatoNotte!.NessunMorto, "Il Lupo annullato non doveva sbranare nessuno.");
+}
+
+static void GiroDelVoto()
+{
+    var p = Crea(
+        ("Anna", Ruolo.Contadino),
+        ("Lupo", Ruolo.Lupo),
+        ("Bruno", Ruolo.Contadino),
+        ("Carla", Ruolo.Contadino),
+        ("Dario", Ruolo.Contadino));
+    G(p, "Bruno").Vivo = false;
+
+    var orario = GiroVoto.Crea(p, G(p, "Carla").Id, true);
+    Require(string.Join(",", orario.Ordine.Select(p.NomeDi)) == "Carla,Dario,Anna,Lupo",
+        "Il giro orario doveva partire da Carla e saltare i morti.");
+
+    var antiorario = GiroVoto.Crea(p, G(p, "Carla").Id, false);
+    Require(string.Join(",", antiorario.Ordine.Select(p.NomeDi)) == "Carla,Lupo,Anna,Dario",
+        "Il giro antiorario doveva andare al contrario.");
+
+    var partenze = new HashSet<string>();
+    var versi = new HashSet<bool>();
+    for (int i = 0; i < 300; i++)
+    {
+        var giro = GiroVoto.Casuale(p);
+        partenze.Add(giro.Ordine[0]);
+        versi.Add(giro.Orario);
+        Require(giro.Ordine.Count == 4 && giro.Ordine.Distinct().Count() == 4,
+            "Ogni vivo deve votare una volta sola.");
+    }
+    Require(partenze.Count == 4, "Ogni vivo doveva poter iniziare il giro.");
+    Require(versi.Count == 2, "Il verso doveva cambiare.");
 }
 
 static void GufoBallottaggio()

@@ -7,9 +7,11 @@
 
 <PageTitle>Lupus · Nuova stanza</PageTitle>
 
+<Scena />
+
 <div class="setup-page">
     <header class="setup-hero">
-        <div class="hero-mark">🐺</div>
+        <div class="hero-mark"><IconaRuolo Ruolo="Ruolo.Lupo" /></div>
         <div class="hero-copy">
             <p class="eyebrow">Lupus in Tabula · Multiplayer</p>
             <h1>Il villaggio è connesso</h1>
@@ -19,6 +21,7 @@
                 il villaggio vota dal divano.
             </p>
         </div>
+        <div class="hero-mark hero-guardia"><IconaRuolo Ruolo="Ruolo.Guardiano" /></div>
         <div class="hero-stats">
             <div><strong>@Ruoli.Tutti.Count</strong><span>ruoli</span></div>
             <div><strong>@numeroGiocatori</strong><span>giocatori</span></div>
@@ -164,7 +167,7 @@
                     {
                         var quantita = Quantita(info.Ruolo);
                         <div class="role-card @(quantita > 0 ? "has-count" : "")" style="--accent: @info.Accento">
-                            <div class="role-card-icon">@info.Icona</div>
+                            <div class="role-card-icon"><IconaRuolo Ruolo="info.Ruolo" /></div>
                             <div class="role-card-body">
                                 <div class="role-card-title">
                                     <strong>@info.Nome</strong>
@@ -191,10 +194,10 @@
                     <div class="card-title">
                         <span class="step-number">3</span>
                         <div>
-                            <h2>Nomi dei giocatori</h2>
+                            <h2>Nomi e posti in cerchio</h2>
                             <p class="muted">
-                                I nomi devono essere unici. Ogni nome diventa un posto da reclamare.
-                                Con il pulsante a destra decidi se il posto lo gioca una persona o l'AI.
+                                Scrivi i nomi come siete seduti davvero, in senso orario: il giro del voto
+                                segue questo cerchio. In ogni posto scegli se gioca una persona o l'AI.
                             </p>
                         </div>
                     </div>
@@ -207,26 +210,37 @@
                 @if (numeroGiocatori == 0)
                 {
                     <p class="micro">
-                        Imposta prima il numero di giocatori: qui comparirà un campo per ogni nome.
+                        Imposta prima il numero di giocatori: qui comparirà il cerchio con un posto per ogni nome.
                     </p>
                 }
                 else
                 {
-                    <div class="names-grid">
-                        @for (int i = 0; i < nomi.Count; i++)
-                        {
-                            var entry = nomi[i];
-                            <div class="name-field @(entry.IsAi ? "is-ai" : "")" @key="entry">
-                                <span>@(i + 1)</span>
-                                <input @bind="entry.Nome" placeholder="Nome giocatore" maxlength="24" autocomplete="off" />
-                                <button type="button"
-                                        class="ai-toggle @(entry.IsAi ? "on" : "")"
-                                        @onclick="() => ToggleAi(entry)"
-                                        title="@(entry.IsAi ? "Posto giocato dall'AI: premi per renderlo umano." : "Posto per una persona: premi per affidarlo all'AI.")">
-                                    @(entry.IsAi ? "🤖 AI" : "👤 Umano")
-                                </button>
+                    <div class="cerchio">
+                        <div class="cerchio-tavolo" style="@StileTavolo">
+                            <div class="cerchio-centro" aria-hidden="true">
+                                <span>↻</span>
+                                <strong>@nomi.Count</strong>
+                                <small>in senso orario</small>
                             </div>
-                        }
+                            @for (int i = 0; i < nomi.Count; i++)
+                            {
+                                var entry = nomi[i];
+                                var numero = i + 1;
+                                <div class="posto @(entry.IsAi ? "is-ai" : "")" style="@StilePosto(i)" @key="entry">
+                                    <div class="posto-testa">
+                                        <span class="posto-numero">@numero</span>
+                                        <button type="button"
+                                                class="ai-toggle @(entry.IsAi ? "on" : "")"
+                                                @onclick="() => ToggleAi(entry)"
+                                                title="@(entry.IsAi ? "Posto giocato dall'AI: premi per renderlo umano." : "Posto per una persona: premi per affidarlo all'AI.")">
+                                            @(entry.IsAi ? "🤖" : "👤")<span> @(entry.IsAi ? "AI" : "Umano")</span>
+                                        </button>
+                                    </div>
+                                    <input @bind="entry.Nome" placeholder="Nome" maxlength="24" autocomplete="off"
+                                           aria-label="Nome del giocatore al posto @numero" />
+                                </div>
+                            }
+                        </div>
                     </div>
 
                     <p class="micro">
@@ -305,7 +319,7 @@
                     <li>I giocatori aprono il link e reclamano il proprio posto.</li>
                     <li>Avvia la partita: ognuno vede il ruolo solo sul proprio telefono.</li>
                     <li>La notte i poteri si scelgono dal telefono; il narratore vede tutto.</li>
-                    <li>Il voto del rogo si raccoglie dal vivo, con conteggio in tempo reale.</li>
+                    <li>Al rogo si vota uno alla volta, seguendo il cerchio: tutti vedono chi vota chi.</li>
                 </ol>
             </div>
 
@@ -405,6 +419,28 @@
         AggiornaNomi();
     }
 
+    // Tre disposizioni pronte: il CSS usa quella adatta alla larghezza del
+    // riquadro (vedi .cerchio in app.css, che ripete queste misure).
+    private CerchioPosti.Disposizione cerchioLargo = CerchioPosti.Calcola(0, 740, 148, 76);
+    private CerchioPosti.Disposizione cerchioMedio = CerchioPosti.Calcola(0, 500, 128, 76);
+    private CerchioPosti.Disposizione cerchioStretto = CerchioPosti.Calcola(0, 288, 90, 76);
+
+    private void AggiornaCerchio()
+    {
+        cerchioLargo = CerchioPosti.Calcola(nomi.Count, 740, 148, 76);
+        cerchioMedio = CerchioPosti.Calcola(nomi.Count, 500, 128, 76);
+        cerchioStretto = CerchioPosti.Calcola(nomi.Count, 288, 90, 76);
+    }
+
+    private string StileTavolo =>
+        $"--hl:{cerchioLargo.Altezza}px;--hm:{cerchioMedio.Altezza}px;--hs:{cerchioStretto.Altezza}px";
+
+    private string StilePosto(int i)
+    {
+        var (l, m, s) = (cerchioLargo.Posti[i], cerchioMedio.Posti[i], cerchioStretto.Posti[i]);
+        return $"--xl:{l.X}px;--yl:{l.Y}px;--xm:{m.X}px;--ym:{m.Y}px;--xs:{s.X}px;--ys:{s.Y}px";
+    }
+
     private void AggiornaNomi()
     {
         while (nomi.Count < numeroGiocatori)
@@ -413,6 +449,7 @@
         while (nomi.Count > numeroGiocatori)
             nomi.RemoveAt(nomi.Count - 1);
 
+        AggiornaCerchio();
         errore = null;
     }
 

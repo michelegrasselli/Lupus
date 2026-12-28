@@ -1,0 +1,6 @@
+@* Illustrazione di un ruolo (wwwroot/img/ruoli). Chi la usa deve già avere il diritto di mostrare quel ruolo. *@
+<img class="icona-ruolo" src="@Assets[$"img/ruoli/{Ruolo.ToString().ToLowerInvariant()}.svg"]" alt="" aria-hidden="true" draggable="false" />
+
+@code {
+    [Parameter, EditorRequired] public Ruolo Ruolo { get; set; }
+}

@@ -9,6 +9,8 @@
 
 <PageTitle>Lupus · @TitoloPagina</PageTitle>
 
+<Scena Notte="@(stanza is { Avviata: true } st && Scena.DiNotte(st.Partita.Fase, st.Partita.Esito))" />
+
 @if (caricamento)
 {
     <div class="loading-page">
@@ -50,7 +52,7 @@ else
     <div class="game-page">
         <header class="game-header">
             <div class="game-brand">
-                <span class="brand-mark" aria-hidden="true">🐺</span>
+                <span class="brand-mark"><IconaRuolo Ruolo="Ruolo.Lupo" /></span>
                 <div>
                     <p class="eyebrow">Stanza @stanza.Codice · Narratore</p>
                     <h1>@TitoloFase</h1>
@@ -257,15 +259,37 @@ else
                             </div>
 
                             <div class="stage-head">
-                                <div class="stage-icon">@IconaPasso(passo)</div>
+                                <div class="stage-icon">
+                                    @if (p.Giocatore(passo.AttoreId) is { } attorePasso)
+                                    {
+                                        <IconaRuolo Ruolo="attorePasso.Ruolo" />
+                                    }
+                                    else
+                                    {
+                                        @IconaPasso(passo)
+                                    }
+                                </div>
                                 <div>
-                                    <p class="eyebrow">@(passo.Tipo == TipoPasso.Capobranco ? "Elezioni" : "Azione notturna")</p>
+                                    <p class="eyebrow">
+                                        @(passo.Tipo == TipoPasso.Capobranco ? "Elezioni"
+                                            : passo.AttoreMorto ? "💀 Ruolo morto · da simulare"
+                                            : passo.Annullato ? "🚫 Ruolo annullato"
+                                            : "Azione notturna")
+                                    </p>
                                     <h2>@passo.Titolo</h2>
                                     <p class="muted">@passo.Istruzione</p>
                                 </div>
                             </div>
 
-                            @if (!string.IsNullOrWhiteSpace(passo.Risultato) && !passo.Completato)
+                            @if (passo.AttoreMorto)
+                            {
+                                <div class="stage-actions">
+                                    <button type="button" class="btn btn-primary" @onclick="SimulaPassoMorto">
+                                        Azione simulata, prosegui
+                                    </button>
+                                </div>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(passo.Risultato) && !passo.Completato)
                             {
                                 <div class="result-panel">
                                     <strong>Risultato</strong>
@@ -392,9 +416,7 @@ else
                                             <span class="avatar">@morto.Iniziali</span>
                                             <div>
                                                 <strong>@morto.Nome</strong>
-                                                <span class="role-chip" style="--accent: @Ruoli.Info(morto.Ruolo).Accento">
-                                                    @Ruoli.Info(morto.Ruolo).Icona @Ruoli.Nome(morto.Ruolo)
-                                                </span>
+                                                <ChipRuolo Giocatore="morto" />
                                             </div>
                                         </div>
                                     }
@@ -492,7 +514,7 @@ else
                             <div>
                                 <p class="eyebrow">Turno @p.Turno</p>
                                 <h2>Chi va al rogo?</h2>
-                                <p class="muted">I telefoni votano in tempo reale. Tu chiudi quando siete pronti.</p>
+                                <p class="muted">Si vota uno alla volta, seguendo il cerchio. Chiama chi è di turno e chiudi quando hanno votato tutti.</p>
                             </div>
                         </div>
 
@@ -503,19 +525,7 @@ else
                             </div>
                         }
 
-                        <div class="vote-live">
-                            <div class="vote-progress">
-                                <span>@VotantiVoto / @p.TotaleVivi hanno votato</span>
-                                <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="@p.TotaleVivi" aria-valuenow="@VotantiVoto">
-                                    <div style="width: @Percentuale(VotantiVoto, p.TotaleVivi)%"></div>
-                                </div>
-                            </div>
-
-                            <VoteTally Conteggi="ConteggiVoto"
-                                       NonVotanti="NonVotantiVoto"
-                                       Votanti="@VotantiVoto"
-                                       Vivi="@p.TotaleVivi" />
-                        </div>
+                        @PannelloVoto
 
                         <div class="host-vote-actions">
                             <button type="button" class="btn btn-primary" @onclick="() => ChiudiVoto(null)">
@@ -523,11 +533,9 @@ else
                             </button>
                         </div>
 
-                        <div class="force-vote">
-                            <p class="muted small">
-                                Se un telefono non riesce a votare, puoi forzare il rogo.
-                                Scegli un giocatore vivo e conferma.
-                            </p>
+                        <details class="force-vote">
+                            <summary>Forza o salta il rogo</summary>
+                            <p class="muted small">Chiudi la votazione scegliendo tu il condannato, oppure nessuno.</p>
                             <PlayerPicker Giocatori="GiocatoriVivi"
                                           SelezionatoId="@selezionatoId"
                                           OnSeleziona="Seleziona"
@@ -540,7 +548,7 @@ else
                                     Salta il rogo
                                 </button>
                             </div>
-                        </div>
+                        </details>
                     </div>
                 }
                 else if (p.Fase == FasePartita.Ballottaggio)
@@ -554,7 +562,7 @@ else
                                 <p class="muted">
                                     @(stanza.BallottaggioDaPareggio
                                         ? "Pareggio al rogo: si vota di nuovo solo tra i più votati. Se resta il pareggio, nessuno va al rogo."
-                                        : "I telefoni scelgono tra i candidati. Chiudi quando siete pronti.")
+                                        : "Si vota uno alla volta tra i candidati. Chiudi quando hanno votato tutti.")
                                 </p>
                             </div>
                         </div>
@@ -568,19 +576,7 @@ else
                             }
                         </div>
 
-                        <div class="vote-live">
-                            <div class="vote-progress">
-                                <span>@VotantiBallottaggio / @p.TotaleVivi hanno votato</span>
-                                <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="@p.TotaleVivi" aria-valuenow="@VotantiBallottaggio">
-                                    <div style="width: @Percentuale(VotantiBallottaggio, p.TotaleVivi)%"></div>
-                                </div>
-                            </div>
-
-                            <VoteTally Conteggi="ConteggiBallottaggio"
-                                       NonVotanti="NonVotantiBallottaggio"
-                                       Votanti="@VotantiBallottaggio"
-                                       Vivi="@p.TotaleVivi" />
-                        </div>
+                        @PannelloVoto
 
                         <div class="host-vote-actions">
                             <button type="button" class="btn btn-primary" @onclick="() => ChiudiBallottaggio(null)">
@@ -588,7 +584,8 @@ else
                             </button>
                         </div>
 
-                        <div class="force-vote">
+                        <details class="force-vote">
+                            <summary>Forza o salta il rogo</summary>
                             <p class="muted small">Forza la scelta tra i candidati, se serve.</p>
                             <PlayerPicker Giocatori="GiocatoriBallottaggio"
                                           SelezionatoId="@selezionatoId"
@@ -602,7 +599,7 @@ else
                                     Salta il rogo
                                 </button>
                             </div>
-                        </div>
+                        </details>
                     </div>
                 }
                 else if (p.Fase == FasePartita.Esecuzione)
@@ -628,9 +625,7 @@ else
                                 <div>
                                     <p class="eyebrow">Condannato</p>
                                     <h3>@rogo.Nome</h3>
-                                    <span class="role-chip" style="--accent: @Ruoli.Info(rogo.Ruolo).Accento">
-                                        @Ruoli.Info(rogo.Ruolo).Icona @Ruoli.Nome(rogo.Ruolo)
-                                    </span>
+                                    <ChipRuolo Giocatore="rogo" />
                                 </div>
                                 <button type="button" class="btn btn-ghost btn-sm" @onclick="() => ApriRivelazione(rogo)">Rivela ruolo</button>
                             </div>
@@ -695,9 +690,7 @@ else
                                     <span class="avatar">@g.Iniziali</span>
                                     <div class="final-player-body">
                                         <span class="final-player-name">@g.Nome @(g.Vivo ? "" : "✝")</span>
-                                        <span class="role-chip" style="--accent: @Ruoli.Info(g.Ruolo).Accento">
-                                            @Ruoli.Info(g.Ruolo).Icona @Ruoli.Nome(g.Ruolo)
-                                        </span>
+                                        <ChipRuolo Giocatore="g" />
                                     </div>
                                     @if (g.Capobranco)
                                     {
@@ -734,9 +727,7 @@ else
                                     <span class="player-row-name">@g.Nome</span>
                                     @if (mostraRuoli)
                                     {
-                                        <span class="role-chip" style="--accent: @Ruoli.Info(g.Ruolo).Accento">
-                                            @Ruoli.Info(g.Ruolo).Icona @Ruoli.Nome(g.Ruolo)
-                                        </span>
+                                        <ChipRuolo Giocatore="g" />
                                     }
                                     else
                                     {
@@ -873,7 +864,7 @@ else
                 {
                     var info = Ruoli.Info(giocatoreRivelato.Ruolo);
                     <div class="reveal-card" style="--accent: @info.Accento">
-                        <span class="reveal-icon">@info.Icona</span>
+                        <span class="reveal-icon"><IconaRuolo Ruolo="info.Ruolo" /></span>
                         <p class="eyebrow">@giocatoreRivelato.Nome</p>
                         <h2>@info.Nome</h2>
                         <span class="alignment @(info.Buono ? "good" : "evil")">@Ruoli.Fazione(giocatoreRivelato.Ruolo)</span>
@@ -932,10 +923,42 @@ else
     private string? avviso;
     private string filtroLog = "tutto";
     private int timerReset;
+
+    /// <summary>
+    /// Voto che il narratore sta per dare per conto di un giocatore. Vale solo
+    /// finché è il suo turno: se il telefono vota nel frattempo, decade.
+    /// </summary>
+    private (string VotanteId, string BersaglioId)? votoPerConto;
     private int logCountPrecedente = -1;
     private List<PostoStanza> posti = new();
 
     private Partita? P => stanza?.Partita;
+
+    /// <summary>Votazione in diretta, comune a rogo e ballottaggio.</summary>
+    private RenderFragment PannelloVoto => __builder =>
+    {
+        if (stanza == null || P == null || Stanze.VotoLive(stanza) is not { } voto) return;
+
+        <VotoLive Voto="voto" />
+
+        @if (voto.CorrenteId is { } votanteId)
+        {
+            var scelta = votoPerConto is { } v && v.VotanteId == votanteId ? v.BersaglioId : null;
+
+            <details class="force-vote">
+                <summary>Vota al posto di @voto.CorrenteNome</summary>
+                <p class="muted small">Se il suo telefono non funziona, registra qui il voto che dice a voce.</p>
+                <PlayerPicker Giocatori="StatoGiocatoreFactory.CandidatiVoto(P, P.Fase, votanteId)"
+                              SelezionatoId="@scelta"
+                              OnSeleziona="@(id => votoPerConto = (votanteId, id))"
+                              MostraRuoli="mostraRuoli" />
+                <button type="button" class="btn btn-ghost" disabled="@(scelta == null)"
+                        @onclick="() => VotaAlPostoDi(votanteId, scelta!)">
+                    Registra il voto di @voto.CorrenteNome
+                </button>
+            </details>
+        }
+    };
 
     private string TitoloPagina => P == null ? "Partita" : $"Turno {P.Turno}";
 
@@ -971,7 +994,7 @@ else
                 FasePartita.Notte => "Segui i passi in ordine di priorità. I giocatori agiscono dal telefono.",
                 FasePartita.Alba => "Annuncia i morti e gli eventi pubblici.",
                 FasePartita.Giorno => "Il villaggio discute. Usa il timer per tenere il ritmo.",
-                FasePartita.Voto => "Raccogli i voti dei telefoni e chiudi quando siete pronti.",
+                FasePartita.Voto => "Si vota uno alla volta seguendo il cerchio. Chiudi quando hanno votato tutti.",
                 FasePartita.Ballottaggio => "Scegli tra i candidati mandati al ballottaggio.",
                 FasePartita.Esecuzione => "Il rogo è concluso. Prepara la prossima notte.",
                 FasePartita.Finita => Testi.SottotitoloVittoria(P.Esito),
@@ -1111,22 +1134,10 @@ else
         }
     }
 
-    private int VotantiVoto => stanza?.SnapshotVoti().Count ?? 0;
-
     private IReadOnlyList<MessaggioChat> Chat =>
         stanza == null ? Array.Empty<MessaggioChat>() : Stanze.ChatPubblica(stanza);
 
     private bool AiViviPresenti => stanza != null && Stanze.HaAiVivi(stanza);
-
-    private int VotantiBallottaggio => stanza?.SnapshotVotiBallottaggio().Count ?? 0;
-
-    private List<ConteggioVoto> ConteggiVoto => CalcolaConteggi(stanza?.SnapshotVoti());
-
-    private List<ConteggioVoto> ConteggiBallottaggio => CalcolaConteggi(stanza?.SnapshotVotiBallottaggio());
-
-    private List<string> NonVotantiVoto => CalcolaNonVotanti(stanza?.SnapshotVoti());
-
-    private List<string> NonVotantiBallottaggio => CalcolaNonVotanti(stanza?.SnapshotVotiBallottaggio());
 
     protected override void OnInitialized()
     {
@@ -1238,6 +1249,7 @@ else
     {
         if (passo.Tipo == TipoPasso.Capobranco) return "👑";
         if (passo.AttoreMorto) return "💀";
+        if (passo.Annullato) return "🚫";
 
         return passo.Potere switch
         {
@@ -1259,7 +1271,6 @@ else
     {
         if (P == null) return "?";
         if (passo.Tipo == TipoPasso.Capobranco) return "tutti i lupi";
-        if (passo.AttoreMorto) return P.NomeDi(passo.AttoreId);
         if (passo.Potere == Potere.Lupo) return "il branco";
         return NomiAttoriPasso(passo);
     }
@@ -1287,7 +1298,7 @@ else
     {
         if (P == null) return "Tocca a ?";
         if (passo.Tipo == TipoPasso.Capobranco) return "Toccano a tutti i lupi";
-        if (passo.AttoreMorto) return $"Tocca a {P.NomeDi(passo.AttoreId)} (morto)";
+        if (passo.AttoreMorto) return $"Da simulare: {NomiAttoriPasso(passo)} non c'è più";
         if (passo.Potere == Potere.Lupo) return "Tocca al branco";
         return $"Tocca a {NomiAttoriPasso(passo)}";
     }
@@ -1296,9 +1307,6 @@ else
     {
         if (passo.Tipo == TipoPasso.Capobranco)
             return "Elezioni del capobranco: decidono tutti i lupi.";
-
-        if (passo.AttoreMorto)
-            return $"Azione di {AttoreBreve(passo)} (morto): passo saltato.";
 
         if (passo.Potere == Potere.Lupo)
             return "Azione del branco.";
@@ -1391,7 +1399,7 @@ else
         selezionatoId = null;
         await EseguiHost(
             () => Stanze.ApriVotoAsync(stanza!, hostToken!),
-            "Voto aperto: i telefoni possono votare.");
+            "Voto aperto: chi comincia e in che verso si gira li ha scelti il caso.");
     }
 
     private async Task ProssimaNotte()
@@ -1419,6 +1427,25 @@ else
             "Azione registrata.");
 
         selezionatoId = null;
+    }
+
+    /// <summary>Chiude la chiamata di un ruolo morto: non c'è bersaglio.</summary>
+    private async Task SimulaPassoMorto()
+    {
+        if (P?.PassoCorrente is not { AttoreMorto: true } passo) return;
+
+        selezionatoId = null;
+        await EseguiHost(
+            () => Stanze.EseguiPassoNarratoreAsync(stanza!, hostToken!, passo.Id, null),
+            "Chiamata simulata.");
+    }
+
+    private async Task VotaAlPostoDi(string votanteId, string bersaglioId)
+    {
+        votoPerConto = null;
+        await EseguiHost(
+            () => Stanze.RegistraVotoNarratoreAsync(stanza!, hostToken!, votanteId, bersaglioId),
+            "Voto registrato.");
     }
 
     private async Task ConfermaRisultatoNarratore()
@@ -1613,34 +1640,6 @@ else
             AggiornaVista();
             StateHasChanged();
         }
-    }
-
-    private List<ConteggioVoto> CalcolaConteggi(IReadOnlyDictionary<string, string>? voti)
-    {
-        if (P == null || voti == null || voti.Count == 0) return new();
-
-        return voti
-            .GroupBy(kv => kv.Value)
-            .Select(g => new ConteggioVoto(
-                g.Key,
-                P.NomeDi(g.Key),
-                g.Count(),
-                g.Select(kv => P.NomeDi(kv.Key)).OrderBy(n => n).ToList()))
-            .OrderByDescending(c => c.Voti)
-            .ThenBy(c => c.Nome)
-            .ToList();
-    }
-
-    private List<string> CalcolaNonVotanti(IReadOnlyDictionary<string, string>? voti)
-    {
-        if (P == null) return new();
-        var espressi = voti ?? new Dictionary<string, string>();
-
-        return P.Vivi
-            .Where(g => !espressi.ContainsKey(g.Id))
-            .Select(g => g.Nome)
-            .OrderBy(n => n)
-            .ToList();
     }
 
     private static int Percentuale(int valore, int totale) =>

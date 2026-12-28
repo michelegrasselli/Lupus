@@ -17,6 +17,15 @@ public static class Testi
         _ => fase.ToString()
     };
 
+    /// <summary>
+    /// Ruolo di un giocatore per il narratore. Chi ha cambiato ruolo porta
+    /// con sé l'origine: "Copione diventato Lupo".
+    /// </summary>
+    public static string RuoloConOrigine(Giocatore g) =>
+        g.Trasformato && g.RuoloIniziale is { } iniziale && iniziale != g.Ruolo
+            ? $"{Ruoli.Nome(iniziale)} diventato {Ruoli.Nome(g.Ruolo)}"
+            : Ruoli.Nome(g.Ruolo);
+
     public static string TitoloVittoria(EsitoPartita? esito) => esito switch
     {
         EsitoPartita.Buoni => "I Buoni vincono!",

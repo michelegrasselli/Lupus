@@ -191,7 +191,7 @@ public sealed class GiocatoriAi
             return;
 
         var chiave = $"{stanza.Codice}|{giocatoreId}|{stato.Turno}|voto";
-        if (!AttesaScaduta(chiave, 2000, 5500))
+        if (!AttesaScaduta(chiave, 1500, 3500))
             return;
 
         var bersaglio = ScegliVoto(stanza, giocatoreId, stato, voto.Candidati);
@@ -211,21 +211,21 @@ public sealed class GiocatoriAi
             return;
 
         var chiave = $"{stanza.Codice}|{giocatoreId}|{stato.Turno}|ballottaggio";
-        if (!AttesaScaduta(chiave, 2000, 5500))
+        if (!AttesaScaduta(chiave, 1500, 3500))
             return;
 
         var bersaglio = ScegliVoto(stanza, giocatoreId, stato, ballottaggio.Candidati);
         if (bersaglio == null)
             return;
 
-        await _stanze.RegistraVotoBallottaggioAsync(stanza, token, bersaglio);
+        await _stanze.RegistraVotoAsync(stanza, token, bersaglio);
     }
 
     /// <summary>
     /// Sceglie il voto usando solo ciò che il ruolo gli ha detto: prima i
     /// sospetti delle indagini, poi — se è un lupo — di solito qualcuno fuori
-    /// dal branco, altrimenti un vivo a caso. Il voto resta segreto come per
-    /// gli umani.
+    /// dal branco, altrimenti un vivo a caso. Come per gli umani, tocca a lui
+    /// solo quando il giro arriva al suo posto.
     /// </summary>
     private string? ScegliVoto(
         Stanza stanza,

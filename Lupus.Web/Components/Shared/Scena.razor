@@ -1,0 +1,14 @@
+@* Sfondo del villaggio, di giorno o di notte. La classe "notte" cambia anche la tavolozza della pagina (app.css). *@
+<div class="scena @(Notte ? "notte" : "giorno")" aria-hidden="true"></div>
+
+@code {
+    [Parameter] public bool Notte { get; set; }
+
+    /// <summary>Le fasi in cui il villaggio dorme.</summary>
+    public static bool DiNotte(FasePartita fase, EsitoPartita? esito) => fase switch
+    {
+        FasePartita.NotteIntro or FasePartita.Notte => true,
+        FasePartita.Finita => esito is not EsitoPartita.Buoni,
+        _ => false
+    };
+}

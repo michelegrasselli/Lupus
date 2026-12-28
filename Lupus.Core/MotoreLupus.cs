@@ -55,11 +55,17 @@ public static class MotoreLupus
         {
             if (!info.AzioneNotturna) continue;
 
-            // Anche i morti vengono chiamati: il loro passo è un segnaposto
-            // già chiuso, così l'ordine delle chiamate non rivela quali ruoli
-            // sono caduti.
             var attori = p.Giocatori.Where(g => g.Ruolo == info.Ruolo).ToList();
             if (attori.Count == 0) continue;
+
+            // Anche i ruoli morti vengono chiamati: il narratore ne simula
+            // l'azione, così l'ordine delle chiamate non rivela chi è caduto.
+            // Se almeno un doppione è vivo il ruolo si sveglia già da solo.
+            if (attori.All(a => !a.Vivo))
+            {
+                AggiungiPassoMorto(p, attori, info);
+                continue;
+            }
 
             switch (info.Ruolo)
             {
@@ -69,9 +75,6 @@ public static class MotoreLupus
                 case Ruolo.Imputato:
                     // I passi dell'Imputato dipendono da chi lo ha puntato:
                     // vengono generati quando tutti i poteri precedenti sono completati.
-                    // I morti ricevono subito il loro segnaposto.
-                    foreach (var attore in attori.Where(a => !a.Vivo))
-                        AggiungiPassoMorto(p, attore, info.Priorita);
                     break;
                 case Ruolo.Becchino:
                     AggiungiPassoBecchino(p, attori, info.Priorita);
@@ -148,6 +151,19 @@ public static class MotoreLupus
         if (passo.Completato)
             return EsitoPasso.Fallito("Questo passo è già stato completato.");
 
+        // Ruolo morto: il narratore ha finto la chiamata, non c'è bersaglio.
+        if (passo.AttoreMorto)
+        {
+            passo.Completato = true;
+            passo.Saltato = true;
+            passo.Risultato = $"{NomiGiocatori(p.AttoriDelPasso(passo))}: ruolo morto, azione simulata.";
+            AggiornaPassiImputato(p);
+            return EsitoPasso.Successo();
+        }
+
+        if (passo.Annullato)
+            return EsitoPasso.Fallito("Il potere è stato annullato: stanotte non si può agire.");
+
         if (passo.Tipo == TipoPasso.Capobranco)
         {
             var scelto = p.Giocatore(bersaglioId);
@@ -176,14 +192,14 @@ public static class MotoreLupus
             // Il branco agisce tramite il capobranco attuale, anche se è stato
             // eletto dopo la creazione del passo.
             var capo = p.Capobranco ?? gruppo.FirstOrDefault();
-            attore = (capo != null && !IsBloccato(p, capo, Potere.Lupo))
+            attore = (capo != null && !EAnnullato(p, capo))
                 ? capo
-                : gruppo.FirstOrDefault(g => g.Vivo && !IsBloccato(p, g, Potere.Lupo)) ?? capo;
+                : gruppo.FirstOrDefault(g => g.Vivo && !EAnnullato(p, g)) ?? capo;
             if (attore != null) passo.AttoreId = attore.Id;
         }
         else
         {
-            attore = gruppo.FirstOrDefault(g => g.Vivo && !IsBloccato(p, g, passo.Potere))
+            attore = gruppo.FirstOrDefault(g => g.Vivo && !EAnnullato(p, g))
                      ?? gruppo.FirstOrDefault(g => g.Vivo);
         }
 
@@ -206,7 +222,7 @@ public static class MotoreLupus
         if (bersaglio == null)
             return EsitoPasso.Fallito("Bersaglio non trovato.");
 
-        if (IsBloccato(p, attore, passo.Potere))
+        if (EAnnullato(p, attore))
         {
             passo.Completato = true;
             passo.Saltato = true;
@@ -217,7 +233,7 @@ public static class MotoreLupus
         }
 
         var attoriAzione = gruppo
-            .Where(g => g.Vivo && (g.Id == attore.Id || !IsBloccato(p, g, passo.Potere)))
+            .Where(g => g.Vivo && (g.Id == attore.Id || !EAnnullato(p, g)))
             .Select(g => g.Id)
             .ToList();
         if (attoriAzione.Count == 0) attoriAzione.Add(attore.Id);
@@ -244,8 +260,46 @@ public static class MotoreLupus
             + (nota is null ? "" : $" {nota}"),
             TipoLog.Potere);
 
+        if (passo.Potere == Potere.Annullatore)
+            SegnaPassiAnnullati(p);
+
         AggiornaPassiImputato(p);
         return EsitoPasso.Successo();
+    }
+
+    /// <summary>
+    /// Appena l'Annullatore agisce, i passi rimasti senza attori liberi
+    /// diventano una semplice presa d'atto: chi è annullato lo sa subito e
+    /// non può più scegliere un bersaglio.
+    /// </summary>
+    private static void SegnaPassiAnnullati(Partita p)
+    {
+        foreach (var passo in p.PassiNotte)
+        {
+            if (passo.Completato || passo.AttoreMorto || passo.Annullato) continue;
+            if (passo.Tipo != TipoPasso.Azione || passo.Potere == Potere.Annullatore) continue;
+
+            var attori = (passo.Potere == Potere.Lupo ? p.LupiVivi : p.AttoriDelPasso(passo))
+                .Where(g => g.Vivo)
+                .ToList();
+
+            if (attori.Count == 0 || attori.Any(g => !EAnnullato(p, g))) continue;
+
+            Annulla(p, passo, attori);
+        }
+    }
+
+    private static void Annulla(Partita p, PassoNotte passo, IReadOnlyList<Giocatore> attori)
+    {
+        passo.Annullato = true;
+        passo.Saltato = true;
+        passo.RichiedeConferma = true;
+        passo.OpzioniIds.Clear();
+        passo.Istruzione = "Potere annullato: il ruolo viene chiamato, ma stanotte non agisce.";
+        passo.Risultato = attori.Count > 1
+            ? $"{NomiGiocatori(attori)} sono stati annullati: stanotte non agiscono."
+            : $"{attori[0].Nome} è stato annullato: stanotte non agisce.";
+        p.AggiungiLog(passo.Risultato, TipoLog.Potere);
     }
 
     public static void ConfermaRisultato(Partita p, string passoId)
@@ -718,8 +772,6 @@ public static class MotoreLupus
         int priorita)
     {
         var vivi = attori.Where(a => a.Vivo).ToList();
-        foreach (var morto in attori.Where(a => !a.Vivo))
-            AggiungiPassoMorto(p, morto, priorita);
 
         if (vivi.Count == 0) return;
 
@@ -754,8 +806,6 @@ public static class MotoreLupus
         int priorita)
     {
         var vivi = attori.Where(a => a.Vivo).ToList();
-        foreach (var morto in attori.Where(a => !a.Vivo))
-            AggiungiPassoMorto(p, morto, priorita);
 
         if (vivi.Count == 0) return;
 
@@ -790,8 +840,6 @@ public static class MotoreLupus
         int priorita)
     {
         var vivi = attori.Where(a => a.Vivo).ToList();
-        foreach (var morto in attori.Where(a => !a.Vivo))
-            AggiungiPassoMorto(p, morto, priorita);
 
         if (vivi.Count == 0) return;
 
@@ -816,8 +864,6 @@ public static class MotoreLupus
         int priorita)
     {
         var vivi = attori.Where(a => a.Vivo).ToList();
-        foreach (var morto in attori.Where(a => !a.Vivo))
-            AggiungiPassoMorto(p, morto, priorita);
 
         if (vivi.Count == 0) return;
 
@@ -863,15 +909,22 @@ public static class MotoreLupus
         // I doppioni agiscono insieme: l'unione dei poteri copiati da
         // ciascuno viene usata da tutto il gruppo.
         var attivi = imputati
-            .Where(imp => !IsBloccato(p, imp, Potere.ImputatoLupo))
+            .Where(imp => !EAnnullato(p, imp))
             .ToList();
 
         if (attivi.Count == 0)
         {
-            nuovi.Add(PassoCompletato(
-                p, imputati, Potere.Nessuno, 10,
-                $"⚖️ Imputato · {NomiGiocatori(imputati)}",
-                $"{NomiGiocatori(imputati)} annullati: nessun potere copiato.", TipoLog.Potere));
+            var passo = new PassoNotte
+            {
+                Tipo = TipoPasso.Azione,
+                Potere = Potere.Nessuno,
+                AttoreId = imputati[0].Id,
+                AttoriIds = imputati.Select(a => a.Id).ToList(),
+                Priorita = 10,
+                Titolo = $"⚖️ Imputato · {NomiGiocatori(imputati)}"
+            };
+            Annulla(p, passo, imputati);
+            nuovi.Add(passo);
         }
         else
         {
@@ -929,27 +982,30 @@ public static class MotoreLupus
     }
 
     /// <summary>
-    /// Segnaposto per un attore morto: il ruolo viene comunque "chiamato"
-    /// ogni notte, ma il passo nasce già completato e non produce azioni.
+    /// Segnaposto per un ruolo morto: viene "chiamato" ogni notte come gli
+    /// altri e resta aperto finché il narratore non ne ha simulato l'azione.
     /// Serve a non far dedurre ai vivi quali ruoli sono caduti dall'ordine
     /// o dal numero delle chiamate.
     /// </summary>
-    private static void AggiungiPassoMorto(Partita p, Giocatore attore, int priorita)
+    private static void AggiungiPassoMorto(Partita p, IReadOnlyList<Giocatore> morti, RuoloInfo info)
     {
-        var titolo = $"{Ruoli.Info(attore.Ruolo).Icona} {Ruoli.Nome(attore.Ruolo)} · {attore.Nome}";
-        var passo = PassoCompletato(
-            p, attore, Potere.Nessuno, priorita, titolo,
-            $"{attore.Nome} è morto: stanotte non agisce.", TipoLog.Info);
+        var domanda = info.Ruolo == Ruolo.Imputato
+            ? "Quale potere copiato userai stanotte?"
+            : DescrizionePotere(PoterePerRuolo(info.Ruolo));
 
-        passo.AttoreMorto = true;
-        p.PassiNotte.Add(passo);
+        p.PassiNotte.Add(new PassoNotte
+        {
+            Tipo = TipoPasso.Azione,
+            Potere = Potere.Nessuno,
+            AttoreId = morti[0].Id,
+            AttoriIds = morti.Select(g => g.Id).ToList(),
+            Priorita = info.Priorita,
+            Titolo = TitoloPasso(morti),
+            Istruzione = $"Simula l'azione del ruolo {info.Nome}, che è morto ({NomiGiocatori(morti)}): " +
+                         $"chiamalo ad alta voce come sempre, chiedi «{domanda}», aspetta qualche secondo e prosegui.",
+            AttoreMorto = true
+        });
     }
-
-    private static PassoNotte PassoCompletato(
-        Partita p, Giocatore attore, Potere potere, int priorita,
-        string titolo, string risultato, TipoLog tipo) =>
-        PassoCompletato(
-            p, new List<Giocatore> { attore }, potere, priorita, titolo, risultato, tipo);
 
     private static PassoNotte PassoCompletato(
         Partita p, IReadOnlyList<Giocatore> attori, Potere potere, int priorita,
@@ -987,7 +1043,11 @@ public static class MotoreLupus
     // Regole e testi
     // ---------------------------------------------------------------------
 
-    private static bool IsBloccato(Partita p, Giocatore attore, Potere potere)
+    /// <summary>
+    /// Vero se l'Annullatore ha bloccato questo giocatore stanotte. I lupi in
+    /// branco sono immuni, quindi per loro resta falso.
+    /// </summary>
+    public static bool EAnnullato(Partita p, Giocatore attore)
     {
         bool annullato = p.AzioniNotte.Any(a =>
             a.Potere == Potere.Annullatore && a.BersaglioId == attore.Id);

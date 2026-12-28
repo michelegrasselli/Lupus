@@ -183,15 +183,17 @@ raggiunge Kestrel su `localhost`.
 # Build dell'intera soluzione
 dotnet build Lupus.slnx
 
-# Test del motore di gioco (29 scenari)
+# Test del motore di gioco (31 scenari)
 dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
 ```
 
 ## Come si gioca
 
 1. **Crea la stanza** (`/`): imposta il numero di giocatori, la composizione dei ruoli e i
-   nomi. Il server assegna subito i ruoli (mescolandoli), ma i telefoni non li vedono finché
-   non avvii. Ogni riga dei nomi ha un pulsante **👤 Umano / 🤖 AI**: se al tavolo siete in
+   nomi. I nomi si scrivono nei riquadri **disposti in cerchio**, uno per giocatore: è la
+   disposizione dei posti al tavolo, in senso orario, e il giro del voto segue quell'ordine.
+   Il server assegna subito i ruoli (mescolandoli), ma i telefoni non li vedono finché
+   non avvii. Ogni riquadro ha un pulsante **👤 Umano / 🤖 AI**: se al tavolo siete in
    tre ma volete giocare in cinque, lasciate due posti all'AI. Puoi aggiungere AI anche
    dalla lobby, con **🤖 AI** sui posti liberi.
 2. **Fai entrare i giocatori**: mostra il **Link pubblico** della lobby (o il link di rete
@@ -203,18 +205,24 @@ dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
    il bersaglio dal telefono; il narratore vede lo stato e può sempre agire al posto suo.
    Se due giocatori vivi hanno lo stesso ruolo (per esempio un Copione che ha copiato la
    Veggente, o due Guardiani), si svegliano insieme, vedono un solo passo e puntano insieme
-   un solo bersaglio, come fa il branco.
+   un solo bersaglio, come fa il branco. I ruoli morti vengono chiamati lo stesso: il
+   narratore legge «Simula l'azione del ruolo Veggente, che è morto…», finge di svegliarlo e
+   prosegue, così nessuno capisce chi è caduto. Chi viene **annullato** lo legge subito sul
+   telefono, prima ancora di essere chiamato, e quella notte non sceglie nulla.
 5. **Alba**: eventi pubblici e caduti. Il narratore decide se rivelare ai telefoni i ruoli
    dei morti (utile per il Becchino) con l'apposito interruttore.
 6. **Giorno / Voto**: il villaggio discute con il timer. Se al tavolo c'è almeno un AI,
    nella fase di giorno compare anche **la piazza**: gli AI commentano da soli, gli umani
-   possono fare domande o raccontare informazioni, e gli AI decidono se fidarsi. Poi il voto
-   si raccoglie dai telefoni con conteggio in tempo reale: **si può votare chiunque sia
-   vivo**, anche se stessi e anche i propri compagni di branco, così la lista dei votabili
-   non racconta nulla sulle alleanze. In caso di pareggio si vota di nuovo solo tra i più
-   votati; se resta il pareggio nessuno va al rogo. Il narratore può forzare o saltare il rogo.
-7. **Ballottaggio**: se il Gufo ha aggiunto candidati, i telefoni votano tra loro; anche qui
-   un pareggio significa nessun rogo.
+   possono fare domande o raccontare informazioni, e gli AI decidono se fidarsi. Poi si
+   vota **uno alla volta**: l'app sorteggia un vivo che comincia e un verso di rotazione, e
+   chiama gli altri vivi in cerchio, passando al successivo solo quando il precedente ha
+   votato. I votati compaiono in riquadri con sotto i nomi di chi li ha votati, e **tutti
+   vedono i voti in diretta**. Si può votare qualunque altro vivo, anche un compagno di
+   branco, ma **mai se stessi**, in nessuna votazione. In caso di pareggio si vota di nuovo
+   solo tra i più votati; se resta il pareggio nessuno va al rogo. Il narratore può votare al
+   posto di chi è di turno, forzare o saltare il rogo.
+7. **Ballottaggio**: se il Gufo ha aggiunto candidati, si vota tra loro con un nuovo giro
+   sorteggiato; anche qui un pareggio significa nessun rogo.
 8. **Esecuzione**: il narratore annuncia il ruolo del condannato (se c'è) e cala la notte.
 9. **Vittoria**: tutti i ruoli vengono rivelati a tutti i telefoni.
 
@@ -256,11 +264,11 @@ puliti: se non lo facessero mai, il tally direbbe al villaggio chi è nel branco
 
 I posti AI si impostano in due modi:
 
-- nella **Home**, con il pulsante per riga accanto al nome;
+- nella **Home**, con il pulsante per riga nel riquadro del nome;
 - nella **lobby**, con **🤖 AI** su un posto ancora libero.
 
 Prima di avviare puoi sempre riportare un posto AI a umano con **Rendi umano** (in Home
-basta premere di nuovo il pulsante della riga). Dopo l'avvio i ruoli sono già distribuiti.
+basta premere di nuovo il pulsante del riquadro). Dopo l'avvio i ruoli sono già distribuiti.
 
 ### La piazza: chat diurna
 
@@ -294,13 +302,15 @@ non c'è e si passa direttamente al voto.
   votano al rogo, con memoria privata delle proprie indagini.
 - **Chat diurna "La piazza"**: gli AI commentano e bluffano, gli umani fanno domande o
   passano informazioni, gli AI rispondono, si rifiutano o decidono se fidarsi.
-- **Voto del rogo e ballottaggio in tempo reale**, con conteggio e gestione dei pareggi
+- **Voto a giro in tempo reale** per rogo e ballottaggio, con partenza e verso sorteggiati,
+  riquadri dei votati e gestione dei pareggi
   (secondo voto tra i più votati, altrimenti nessuno al rogo).
 - **Diario di gioco** filtrabile, con eventi riservati al narratore.
 - **Timer** configurabile per discussione e voto, con beep a fine tempo.
 - **Rivelazioni controllate**: ruoli dei caduti e del condannato solo quando decide il narratore.
 - **Export/import JSON** della partita e **ripresa** delle sessioni dal browser.
-- **Tema scuro** responsive, pensato prima per il telefono.
+- **Villaggio illustrato** a fumetti, di giorno e di notte, con un ritratto per ogni ruolo;
+  responsive, pensato prima per il telefono.
 
 ## Struttura
 
@@ -308,7 +318,7 @@ non c'è e si passa direttamente al voto.
 Lupus.slnx
 ├── Lupus/              # vecchia app console (riferimento storico, invariata)
 ├── Lupus.Core/         # motore di gioco puro e serializzabile
-├── Lupus.Core.Tests/   # harness console con 29 scenari di regole
+├── Lupus.Core.Tests/   # harness console con 31 scenari di regole
 └── Lupus.Web/          # Blazor Server, UI italiana, stanze multiplayer
 ```
 
