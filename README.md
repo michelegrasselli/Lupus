@@ -107,12 +107,13 @@ sempre usare il link di rete locale mostrato sotto quello pubblico.
 legare Kestrel al loopback senza toccare il file:
 
 ```powershell
-$env:ASPNETCORE_URLS = "http://127.0.0.1:5092"
-dotnet run --project Lupus.Web --no-launch-profile
+dotnet run --project Lupus.Web --no-launch-profile -- --urls http://127.0.0.1:5092
 ```
 
-`ASPNETCORE_URLS` vince su `"Urls"`; `dotnet run --launch-profile http` continua a usare
-`launchSettings.json` e resta il comando comodo per lo sviluppo in LAN.
+Con l'eseguibile pubblicato: `.\Lupus.Web.exe --urls http://127.0.0.1:5092`. Serve
+l'argomento `--urls`: la variabile `ASPNETCORE_URLS` **non basta**, perché `"Urls"` di
+`appsettings.json` ha la precedenza e il server resterebbe aperto anche alla rete locale.
+`dotnet run --launch-profile http` resta il comando comodo per lo sviluppo in LAN.
 
 ### Eseguibile (publish)
 

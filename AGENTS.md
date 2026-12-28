@@ -63,8 +63,7 @@ cloudflared tunnel --url http://localhost:5092
 cloudflared tunnel run lupus
 
 # Kestrel solo loopback, se lo vuoi raggiungibile unicamente dal tunnel
-$env:ASPNETCORE_URLS = "http://127.0.0.1:5092"
-dotnet run --project Lupus.Web --no-launch-profile
+dotnet run --project Lupus.Web --no-launch-profile -- --urls http://127.0.0.1:5092
 
 # Build del solo web
 dotnet build Lupus.Web/Lupus.Web.csproj
@@ -79,8 +78,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\crea-pacchetto.ps1
 ```
 
 > La porta 5092 e il binding `http://0.0.0.0:5092` sono in `appsettings.json` (`"Urls"`),
-> quindi valgono anche per l'exe pubblicato. `ASPNETCORE_URLS` ha la precedenza su
-> `"Urls"`: serve a legare Kestrel al loopback quando lo raggiunge solo il tunnel.
+> quindi valgono anche per l'exe pubblicato. `"Urls"` ha la precedenza su
+> `ASPNETCORE_URLS`: per legare Kestrel al loopback, quando lo raggiunge solo il tunnel,
+> serve l'argomento `--urls http://127.0.0.1:5092` (vale anche per l'exe).
 > `launchSettings.json` viene usato solo da `dotnet run`/IDE. L'exe dentro
 > `bin\Debug\net10.0` funziona anche lanciato direttamente perché `Program.cs` abilita
 > `StaticWebAssetsLoader` fuori da Development: senza quel loader partirebbe in Production
