@@ -115,7 +115,7 @@ $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LupusInTabula'
 New-Item -Path $key -Force | Out-Null
 $uninst = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $dest 'disinstalla.ps1') + '"'
 Set-ItemProperty -Path $key -Name DisplayName     -Value $name
-Set-ItemProperty -Path $key -Name DisplayVersion  -Value '1.3.0'
+Set-ItemProperty -Path $key -Name DisplayVersion  -Value '1.4.0'
 Set-ItemProperty -Path $key -Name Publisher       -Value 'Michele Grasselli'
 Set-ItemProperty -Path $key -Name DisplayIcon     -Value $ico
 Set-ItemProperty -Path $key -Name InstallLocation -Value $dest

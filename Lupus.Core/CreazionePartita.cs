@@ -113,6 +113,15 @@ public static class CreazionePartita
     }
 
     /// <summary>
+    /// Quanti giocatori avevano ogni ruolo all'inizio, prima che Copioni e
+    /// Baby Lupo cambiassero: serve per rigiocare con gli stessi ruoli.
+    /// </summary>
+    public static Dictionary<Ruolo, int> ComposizioneIniziale(Partita partita) =>
+        partita.Giocatori
+            .GroupBy(g => g.RuoloIniziale ?? g.Ruolo)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+    /// <summary>
     /// Ridistribuisce a caso i ruoli di una partita non ancora cominciata.
     /// Serve quando il narratore diventa l'AI: chi ha creato la stanza
     /// potrebbe aver già visto i ruoli e ora vuole giocare anche lui.

@@ -128,7 +128,7 @@ else
 
                 @if (regia != null && stanza.Avviata)
                 {
-                    <TavoloNarratore Stanza="stanza" Regia="regia" HostToken="@(hostToken ?? "")" OnChiudi="ChiudiStanza" />
+                    <TavoloNarratore Stanza="stanza" Regia="regia" HostToken="@(hostToken ?? "")" OnChiudi="ChiudiStanza" OnRigioca="Rigioca" />
                 }
                 else if (!stanza.Avviata)
                 {
@@ -734,7 +734,8 @@ else
                             <div><strong>@p.TotaleVivi</strong><span>superstiti</span></div>
                         </div>
                         <div class="winner-actions">
-                            <button type="button" class="btn btn-primary" @onclick="ChiudiStanza">Chiudi la stanza</button>
+                            <button type="button" class="btn btn-primary" @onclick="Rigioca">🔁 Rigioca</button>
+                            <button type="button" class="btn btn-ghost" @onclick="ChiudiStanza">Chiudi la stanza</button>
                             <button type="button" class="btn btn-ghost" @onclick="Esporta">Esporta riepilogo</button>
                         </div>
                     </section>
@@ -1682,6 +1683,12 @@ else
         if (P == null) return;
         await Archivio.ScaricaAsync(P);
         avviso = "File JSON scaricato.";
+    }
+
+    /// <summary>Torna alla creazione con lo stesso tavolo già preparato.</summary>
+    private void Rigioca()
+    {
+        if (stanza != null) Nav.NavigateTo(Rivincita.Url(stanza.Codice, hostToken ?? ""));
     }
 
     private async Task ChiudiStanza()

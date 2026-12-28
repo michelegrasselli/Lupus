@@ -341,6 +341,8 @@ non c'è e si passa direttamente al voto.
 - **Voto a giro in tempo reale** per rogo e ballottaggio, con partenza e verso sorteggiati,
   riquadri dei votati e gestione dei pareggi
   (secondo voto tra i più votati, altrimenti nessuno al rogo).
+- **Rigioca**: a fine partita riapre la creazione con le stesse persone nello stesso ordine, gli
+  stessi ruoli e lo stesso narratore. Basta "Crea la stanza" e dare a tutti il link nuovo.
 - **Diario di gioco** filtrabile, con eventi riservati al narratore.
 - **Timer** configurabile per discussione e voto, con beep a fine tempo.
 - **Rivelazioni controllate**: ruoli dei caduti e del condannato solo quando decide il narratore.

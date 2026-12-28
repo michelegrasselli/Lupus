@@ -60,6 +60,11 @@ liberi su disco (la voce del narratore da sola ne occupa 400).
    partita (Impostazioni > Sistema > Alimentazione).
 
 
+   Un'altra partita: alla fine premi "Rigioca". Ritrovi le stesse persone
+   nello stesso ordine, gli stessi ruoli e lo stesso narratore: basta
+   "Crea la stanza" e dare a tutti il link nuovo.
+
+
 3) NARRATORE AI (così giocate tutti)
    Creando la stanza attiva "Narratore AI" (si può fare anche nella lobby):
    la partita la conduce la voce del PC, con una musica di sottofondo.

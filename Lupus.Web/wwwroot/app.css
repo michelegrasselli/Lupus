@@ -1710,6 +1710,10 @@ label:focus-visible {
     gap: 10px;
 }
 
+.winner-panel > p + .winner-actions {
+    margin-top: 16px;
+}
+
 .final-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

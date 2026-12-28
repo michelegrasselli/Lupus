@@ -54,7 +54,7 @@ Esegui dalla root `C:\Users\miche\Desktop\PROGETTI_AI\Lupus`.
 # Build dell'intera soluzione
 dotnet build Lupus.slnx
 
-# Test del motore (harness console, 37 scenari)
+# Test del motore (harness console, 38 scenari)
 dotnet run --project Lupus.Core.Tests/Lupus.Core.Tests.csproj
 
 # Avvio web (profilo HTTP, senza certificati)
@@ -186,6 +186,7 @@ come ANSI e storpierebbe le lettere accentate.
 | `Services/NarratoreAi.cs` | Il regista: una conduzione per stanza (`Conduzione`) che percorre le fasi con le API dell'host, dice le battute, aspetta le azioni e simula quelle dei ruoli morti o senza azioni. |
 | `Services/VoceNeurale.cs` | La voce del Narratore AI: Supertonic 3 su CPU con ONNX Runtime. `Prepara(testo)` divide la battuta in pezzi e li genera in coda; il browser li prende da `/voce/{id}` (id casuali). |
 | `Services/RegiaNarratore.cs` | Stato della conduzione (`Stanza.Regia`, `null` con un narratore umano): battuta corrente, dispositivo che parla e suo battito, ruolo e votante chiamati, pausa, secondi del dibattito. |
+| `Services/Rivincita.cs` | Il tavolo di una partita finita da riproporre nella Home ("Rigioca"). |
 | `Services/StatoGiocatore.cs` | DTO e factory della vista giocatore: filtro privacy, azioni autorizzate, stato voto, info doppioni (`CopiaDaNome`, `CopiatoDaNomi`, `CompagniPasso`). |
 | `Services/CerchioPosti.cs` | Coordinate dei riquadri in cerchio (ellisse senza sovrapposizioni) per le tre larghezze della Home. |
 | `Services/ReteHelper.cs` | Rileva l'IPv4 LAN e costruisce gli URL `http://<ip>:5092/entra/<codice>` (fallback di rete locale). |
@@ -476,7 +477,10 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
   "Secondo voto" quando nasce da un pareggio (`BallottaggioDaPareggio`).
 - **Esecuzione**: ultimo rogo (o "Nessuno va al rogo"), interruttore "Rivela il ruolo del
   condannato" solo se c'è un condannato, "Cala la notte".
-- **Finita**: vincitore e riepilogo ruoli.
+- **Finita**: vincitore, riepilogo ruoli e **Rigioca** (con il Narratore AI compare sul tavolo solo dopo
+  l'annuncio del vincitore): apre `/?rigioca=<codice>&h=<hostToken>` e la Home si riempie da
+  `StanzeService.RivincitaDi` con nomi in ordine, posti AI, ruoli iniziali, narratore e durata del
+  dibattito. La stanza finita resta aperta; la nuova ha codice e link nuovi.
 - **Sidebar**: timer, elenco giocatori con stato (`🤖` AI, `📱` telefono collegato) e reveal,
   stanza/link, diario filtrabile.
 - **Modale ruoli**: reveal uno alla volta (`ruoliRivelati`, non persistito).
@@ -547,7 +551,7 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 
 ## 10. Test
 
-`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 37 scenari:
+`Lupus.Core.Tests/Program.cs` è un harness console senza framework. Copre 38 scenari:
 
 1. Protezione del Guardiano.
 2. Morte senza protezione.
@@ -585,7 +589,8 @@ Le priorità notturne sono in `Ruoli.Tutti` e guidano l'ordine dei passi.
 34. Narratore AI: le battute possibili della notte sono identiche con ruoli vivi, morti o senza azioni, e non contengono nomi.
 35. Narratore AI: le battute cambiano e non si ripetono finché ce ne sono altre.
 36. Narratore AI: attese simulate casuali tra 3 e 7 secondi.
-37. Narratore AI: rimescolare i ruoli conserva la composizione e un solo capobranco.
+37. Rigioca: la composizione da riproporre è quella iniziale, anche dopo le trasformazioni.
+38. Narratore AI: rimescolare i ruoli conserva la composizione e un solo capobranco.
 
 Quando cambi una regola, aggiungi o aggiorna uno scenario qui e lancia il comando di test.
 

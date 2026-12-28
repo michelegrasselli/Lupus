@@ -32,6 +32,28 @@ public sealed class StanzeService
     }
 
     /// <summary>
+    /// Le impostazioni di una partita finita, per rigiocare con lo stesso
+    /// tavolo. Null se la stanza non c'è più, il token non è del narratore o
+    /// la partita è ancora in corso.
+    /// </summary>
+    public Rivincita? RivincitaDi(string codice, string hostToken)
+    {
+        if (Ottieni(codice) is not { } stanza || !ValidaHost(stanza, hostToken)) return null;
+
+        lock (_lock)
+        {
+            var p = stanza.Partita;
+            if (p.Fase != FasePartita.Finita) return null;
+
+            return new Rivincita(
+                p.Giocatori.Select(g => (g.Nome, stanza.Posti.Any(x => x.GiocatoreId == g.Id && x.IsAi))).ToList(),
+                CreazionePartita.ComposizioneIniziale(p),
+                stanza.Regia != null,
+                p.TimerSecondi);
+        }
+    }
+
+    /// <summary>
     /// Crea una stanza da un elenco esplicito di giocatori con il proprio
     /// ruolo, come li aggiunge il narratore dalla home.
     /// </summary>

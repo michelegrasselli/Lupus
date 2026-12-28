@@ -344,6 +344,10 @@
 </div>
 
 @code {
+    /// <summary>Codice e token della partita finita da rigiocare.</summary>
+    [SupplyParameterFromQuery(Name = "rigioca")] private string? RigiocaCodice { get; set; }
+    [SupplyParameterFromQuery(Name = "h")] private string? RigiocaToken { get; set; }
+
     private const int MinimoGiocatori = 4;
     private const int MassimoGiocatori = 30;
 
@@ -358,6 +362,7 @@
     private List<NomeEntry> nomi = new();
     private bool assegnaCasualmente = true;
     private bool narratoreAi;
+    private Rivincita? rivincita;
     private string? errore;
     private string? erroreIngresso;
     private string codiceIngresso = "";
@@ -387,6 +392,24 @@
         numeroGiocatori == 0 && TotaleRuoli == 0
             ? ""
             : TotaleRuoli == numeroGiocatori ? "ok" : "ko";
+
+    protected override void OnInitialized()
+    {
+        if (string.IsNullOrWhiteSpace(RigiocaCodice)) return;
+
+        rivincita = Stanze.RivincitaDi(RigiocaCodice, RigiocaToken ?? "");
+        if (rivincita == null)
+        {
+            errore = "La partita da rigiocare non c'è più: prepara la stanza da capo.";
+            return;
+        }
+
+        numeroGiocatori = rivincita.Posti.Count;
+        nomi = rivincita.Posti.Select(p => new NomeEntry { Nome = p.Nome, IsAi = p.IsAi }).ToList();
+        composizione = new(rivincita.Composizione);
+        narratoreAi = rivincita.NarratoreAi;
+        AggiornaCerchio();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -510,6 +533,9 @@
 
             if (narratoreAi)
                 await Stanze.ImpostaNarratoreAiAsync(stanza, hostToken, true);
+
+            if (rivincita != null)
+                await Stanze.ImpostaDurataTimerAsync(stanza, hostToken, rivincita.SecondiDibattito);
 
             await Sessioni.SalvaAsync(new SessioneBrowser
             {

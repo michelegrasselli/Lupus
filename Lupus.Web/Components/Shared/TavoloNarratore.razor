@@ -73,6 +73,9 @@
         <p class="eyebrow">Partita conclusa</p>
         <h2>@Testi.TitoloVittoria(p.Esito)</h2>
         <p>@Testi.SottotitoloVittoria(p.Esito)</p>
+        <div class="winner-actions">
+            <button type="button" class="btn btn-primary" @onclick="OnRigioca">🔁 Rigioca</button>
+        </div>
     </section>
 }
 
@@ -133,6 +136,7 @@
     [Parameter, EditorRequired] public RegiaNarratore Regia { get; set; } = default!;
     [Parameter, EditorRequired] public string HostToken { get; set; } = "";
     [Parameter] public EventCallback OnChiudi { get; set; }
+    [Parameter] public EventCallback OnRigioca { get; set; }
 
     private readonly CancellationTokenSource chiusura = new();
     private (string VotanteId, string BersaglioId)? votoPerConto;

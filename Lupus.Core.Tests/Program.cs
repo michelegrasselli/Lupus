@@ -28,6 +28,7 @@ var tests = new (string Nome, Action Test)[]
     ("Narratore AI: la voce non distingue vivi, morti e senza azioni", VoceNarratoreRiservata),
     ("Narratore AI: le battute cambiano e non si ripetono di fila", BattuteVarie),
     ("Narratore AI: attese simulate tra 3 e 7 secondi", AtteseSimulate),
+    ("Rigioca: ruoli di partenza anche dopo le trasformazioni", ComposizioneDaRigiocare),
     ("Narratore AI: rimescola i ruoli senza cambiare la composizione", RimescolaRuoli),
     ("Gufo: ballottaggio", GufoBallottaggio),
     ("Rogo: pareggio e secondo voto", PareggioAlRogo),
@@ -374,6 +375,33 @@ static void Copione()
     Require(G(p, "Copione").Vivo, "Il Copione doveva essere vivo.");
     Require(G(p, "Copione").Ruolo == Ruolo.Veggente, "Il Copione doveva diventare Veggente.");
     Require(G(p, "Copione").Trasformato, "Il flag Trasformato doveva essere attivo.");
+}
+
+static void ComposizioneDaRigiocare()
+{
+    var p = Crea(
+        ("Lupo", Ruolo.Lupo),
+        ("Copione", Ruolo.Copione),
+        ("Veggente", Ruolo.Veggente),
+        ("Anna", Ruolo.Contadino),
+        ("Bruno", Ruolo.BabyLupo),
+        ("Carla", Ruolo.Contadino));
+
+    Notte(p);
+    EseguiNotte(p, passo => passo.Potere switch
+    {
+        Potere.Lupo => Nome(p, "Bruno"),
+        Potere.Veggente => Nome(p, "Lupo"),
+        Potere.Copione => Nome(p, "Veggente"),
+        _ => null
+    });
+
+    Require(G(p, "Copione").Trasformato && G(p, "Bruno").Trasformato, "Copione e Baby Lupo dovevano trasformarsi.");
+
+    var ruoli = CreazionePartita.ComposizioneIniziale(p);
+    Require(ruoli.Count == 5 && ruoli[Ruolo.Copione] == 1 && ruoli[Ruolo.BabyLupo] == 1
+            && ruoli[Ruolo.Lupo] == 1 && ruoli[Ruolo.Veggente] == 1 && ruoli[Ruolo.Contadino] == 2,
+        "Si rigioca con i ruoli distribuiti all'inizio, non con quelli trasformati.");
 }
 
 static void CopioniSiPuntano()
